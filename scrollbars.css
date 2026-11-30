@@ -1,0 +1,48 @@
+:root {
+  --sg-scrollbar-thumb: #6a8d9f;
+  --sg-scrollbar-track: #57778926;
+  --sg-scrollbar-rim: #e7f2f9;
+  --sg-scrollbar-hover: #4e7589;
+}
+
+@media (forced-colors: none) {
+  @supports selector(::-webkit-scrollbar) {
+    ::-webkit-scrollbar {
+      width: 11px;
+      height: 11px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--sg-scrollbar-track);
+      border-radius: 999px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--sg-scrollbar-thumb);
+      border: 2px solid var(--sg-scrollbar-rim);
+      border-radius: 999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--sg-scrollbar-hover);
+    }
+
+    ::-webkit-scrollbar-button {
+      display: none;
+    }
+
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    :root {
+      scrollbar-color: var(--sg-scrollbar-thumb) var(--sg-scrollbar-track);
+    }
+
+    :where(*) {
+      scrollbar-width: thin;
+    }
+  }
+}
