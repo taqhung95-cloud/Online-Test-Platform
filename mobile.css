@@ -288,6 +288,14 @@
     }
     body.v5.v4 .v5-media:fullscreen .v5-video-stage { max-block-size: none; }
   }
+
+  @media (min-width: 44rem) and (min-height: 32rem) {
+    body.v5.v4 #learningPortal .learning-content:has(> .v5-single-course) {
+      block-size: calc(100dvh - var(--mobile-bar) - 2 * var(--mobile-gap) - env(safe-area-inset-bottom, 0px));
+      overflow: hidden;
+    }
+    body.v5.v4 .v3-course-grid.v5-single-course { grid-template-rows: minmax(0, 1fr); }
+  }
 }
 
 body.v5.v4 .v4-export:not([open]) > .export-actions { display: none; }

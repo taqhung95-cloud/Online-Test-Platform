@@ -7,7 +7,7 @@
   <title>Sungrow E-learning</title>
   <link rel="icon" href="sungrow-edu-favicon.ico" type="image/x-icon" sizes="16x16">
   <link rel="preload" href="v5-assets/deb3edc82cb2.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="mobile.css?v=20261122-viewer-controls">
+  <link rel="stylesheet" href="mobile.css?v=20261130-lesson-scroll">
   <script src="platform.js?v=20261122-enrollments"></script>
   <script src="admin-authoring.js?v=7"></script>
   <script src="enrollment-review.js?v=20261123-filter"></script>
@@ -2936,10 +2936,10 @@ body.v5 .v5-library-panel .catalog-enrollment-error{
 @media (max-width:720px), (pointer:coarse){
   body.v5 .v5-library-panel .catalog-card-end .button{min-block-size:44px}
 }
-body.v5 .v5-library-panel .catalog-grid::-webkit-scrollbar{width:11px}
-body.v5 .v5-library-panel .catalog-grid::-webkit-scrollbar-track{background:#57778926;border-radius:999px}
-body.v5 .v5-library-panel .catalog-grid::-webkit-scrollbar-thumb{background:#6a8d9f;border:2px solid #e7f2f9;border-radius:999px}
-body.v5 .v5-library-panel .catalog-grid::-webkit-scrollbar-thumb:hover{background:#4e7589}
+body.v5 :is(.v5-library-panel .catalog-grid,.v5-lesson-list)::-webkit-scrollbar{width:11px}
+body.v5 :is(.v5-library-panel .catalog-grid,.v5-lesson-list)::-webkit-scrollbar-track{background:#57778926;border-radius:999px}
+body.v5 :is(.v5-library-panel .catalog-grid,.v5-lesson-list)::-webkit-scrollbar-thumb{background:#6a8d9f;border:2px solid #e7f2f9;border-radius:999px}
+body.v5 :is(.v5-library-panel .catalog-grid,.v5-lesson-list)::-webkit-scrollbar-thumb:hover{background:#4e7589}
 @media(max-width:1023px){
   body.v5 .v5-library-panel{flex:none}
   body.v5 .v5-library-panel .catalog-grid{max-block-size:60svh}
@@ -2991,7 +2991,6 @@ body.v5 .v3-course-grid.v5-single-course{
   flex:none;
   align-content:start;
 }
-body.v5 #learningPortal .learning-content:has(> .v5-single-course){overflow-y:auto}
 body.v5 .v5-course-header .v5-title{
   display:flex;
   flex-wrap:wrap;
@@ -3073,7 +3072,8 @@ body.v5 .v5-single-course>section.v5-course-info{
 .v5-course-state span{color:var(--sg-muted);font-size:var(--sg-type-compact)}
 .v5-course-state span[data-course-done=true]{color:#185e46}
 .v5-course-state progress{inline-size:100%}
-.v5-course-actions{display:grid;gap:8px}
+.v5-course-info > .v5-course-actions{display:flex;flex-direction:column;flex-shrink:1;min-block-size:0;gap:8px}
+.v5-course-actions>:not(.v5-lesson-list){flex-shrink:0}
 .v5-course-actions .button{text-align:center;text-decoration:none}
 .v5-single-course .v4-exam-gate{margin-block-start:0}
 .v5-document-controls{
@@ -3932,7 +3932,28 @@ body.v5 .tab-countdown{inline-size:88px;margin:20px auto 0;padding:12px;border-r
   .v5-pdf-zoom-level{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
 }
 .v5-course-actions h4{margin:0;font-size:var(--sg-type-detail,0.9rem)}
-.v5-lesson-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.v5-lesson-list{
+  display:grid;align-content:start;grid-auto-rows:max-content;gap:8px;
+  min-block-size:0;max-block-size:min(24rem,50svh);
+  margin:0;padding:2px 6px 2px 2px;list-style:none;
+  overflow-x:hidden;scrollbar-gutter:stable;
+  scrollbar-color:#6a8d9f #57778926;scrollbar-width:thin;
+}
+@supports not (scrollbar-color:auto){
+  .v5-lesson-list{scrollbar-width:auto}
+}
+@media (min-width:1024px), (min-width:44rem) and (min-height:32rem){
+  body.v5 .v3-course-grid.v5-single-course{
+    flex:1 1 auto;align-content:stretch;grid-template-rows:minmax(0,1fr);
+  }
+  body.v5 .v5-single-course>section.v5-course-viewer{max-block-size:100%}
+  body.v5 .v5-single-course>section.v5-course-info{align-self:stretch;min-block-size:0}
+  .v5-single-course .v5-media:not(:fullscreen){
+    flex:0 1 auto;min-block-size:0;grid-template-rows:minmax(0,1fr);
+  }
+  body.v5 .v5-single-course .v5-media:not(:fullscreen)>.v5-video-stage{max-block-size:100%}
+  .v5-lesson-list{max-block-size:none}
+}
 .v5-lesson-list li{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:stretch;border:1px solid var(--sg-line);border-radius:10px;background:var(--sg-glass-base)}
 .v5-lesson-list li:has(.v5-lesson-choice[aria-current=true]){border-color:var(--sg-action);background:#ffefe0}
 .v5-lesson-choice{display:grid;align-content:center;gap:3px;min-block-size:52px;padding:8px 4px 8px 10px;text-align:start;font:inherit;color:inherit;background:transparent;border:0;border-radius:9px;cursor:pointer;overflow-wrap:anywhere}
@@ -6959,7 +6980,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
    let player, pendingMedia, playbackRevision=0;
    const list=document.createElement('ol');
    list.className='v5-lesson-list';
-   list.setAttribute('aria-label','Danh sách bài học');
+   scrollPanel(list,'Danh sách bài học');
    const status=document.createElement('p');
    status.className='v5-lesson-status';
    status.setAttribute('role','status');
@@ -7146,7 +7167,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
    function changeLesson(offset){
      if(showLesson(currentIndex+offset)){
        caption.focus({preventScroll:true});
-       media.scrollIntoView({block:'nearest',inline:'nearest'});
+       if(matchMedia('(width < 44rem)').matches)media.scrollIntoView({block:'nearest',inline:'nearest'});
      }
    }
    previous.addEventListener('click',()=>changeLesson(-1));
@@ -7170,7 +7191,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
      select.append(number,name);
      lessons.push({title:lessonTitle,label,id:saved.dataset.lesson,courseId:saved.dataset.course,button:select});
      select.addEventListener('click',()=>{
-       if(showLesson(index)&&innerWidth<=1023)media.scrollIntoView({block:'start',inline:'nearest'});
+       if(showLesson(index)&&matchMedia('(width < 44rem)').matches)media.scrollIntoView({block:'start',inline:'nearest'});
      });
      const checkLabel=document.createElement('label');
      checkLabel.className='v5-lesson-check';
