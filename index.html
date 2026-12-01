@@ -3519,6 +3519,51 @@ body.v5 .v5-admin-dashboard .v5-admin-picker{
   inline-size:min(100%,28rem);
   align-self:start;
 }
+body.v5 .v5-admin-dashboard #learningCoursePicker{
+  inline-size:100%;
+  min-inline-size:0;
+}
+body.v5 .v5-admin-dashboard #learningCoursePicker:is(:focus-visible,:open){
+  outline:2px solid var(--sg-action);
+  outline-offset:-2px;
+}
+@supports (appearance:base-select) and (width:anchor-size(width)){
+  #learningCoursePicker,
+  #learningCoursePicker::picker(select){appearance:base-select}
+
+  #learningCoursePicker selectedcontent{
+    display:block;
+    min-inline-size:0;
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+  }
+  #learningCoursePicker::picker(select){
+    box-sizing:border-box;
+    inline-size:anchor-size(width);
+    min-inline-size:0;
+    max-block-size:min(25rem,55dvh);
+    margin-block:4px;
+    padding:4px;
+    border:1px solid var(--sg-line);
+    border-radius:var(--sg-control-radius);
+    background:var(--sg-input);
+    color:var(--sg-ink);
+    box-shadow:0 8px 24px #19364c26;
+  }
+  #learningCoursePicker option{
+    min-block-size:40px;
+    padding:8px;
+    border-radius:6px;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  #learningCoursePicker option::checkmark{color:var(--sg-action)}
+  #learningCoursePicker option:is(:checked,:focus-visible){background:#ffefe0}
+  @media (hover:hover){
+    #learningCoursePicker option:hover{background:#ffefe0}
+  }
+}
 body.v5 .v5-admin-dashboard :is([data-admin-section=exam-authoring],#learningAdmin[open]){
   display:flex;
   flex-direction:column;
@@ -7994,7 +8039,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
       const course = data.courses.find(item => item.id === selected);
       const createKey = !course && data.authoringReady ? crypto.randomUUID() : "";
       content.innerHTML = `<label class="v5-admin-picker">Chọn khóa học
-        <select id="learningCoursePicker"><option value="">Tạo khóa mới</option>${data.courses.map(item =>
+        <select id="learningCoursePicker" name="learningId"><button type="button"><selectedcontent></selectedcontent></button><option value="">Tạo khóa mới</option>${data.courses.map(item =>
           `<option value="${escape(item.id)}" ${item.id === selected ? 'selected' : ''}>${escape(item.title)} · ${item.published ? 'Đã xuất bản' : 'Nháp'}</option>`).join('')}</select></label>
         <form class="learning-form" id="learningCourseForm">
           <label>Tên khóa học<input name="title" required maxlength="150" value="${escape(course?.title)}"></label>
@@ -8024,7 +8069,11 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
             </section>
           </div>
         </section>` : ''}`;
-      content.querySelector('select').onchange = event => render(data, event.target.value);
+      content.querySelector('#learningCoursePicker').onchange = event => {
+        render(data, event.target.value);
+        const picker = content.querySelector('#learningCoursePicker');
+        requestAnimationFrame(() => picker.focus({preventScroll:true}));
+      };
       wireForm(content.querySelector('#learningCourseForm'), async values => {
         const saved = await request('saveLearningContent', {...values, kind:'course', learningId:selected,
           award:values.award === 'on', published:values.published === 'on',
