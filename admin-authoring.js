@@ -122,6 +122,7 @@
     panel.className = 'panel';
     panel.hidden = true;
     panel.innerHTML = `
+      <div class="v5-exam-editor" role="region">
       <h3>Thiết lập bài kiểm tra</h3>
       <label>Bài kiểm tra<select data-exam-picker></select></label>
       <p role="status" aria-live="polite"></p>
@@ -152,7 +153,8 @@
         <label>Ngân hàng câu hỏi (CSV)<textarea name="csv" rows="12" wrap="off" required aria-describedby="authoring-csv-hint"></textarea></label>
         <p id="authoring-csv-hint">Giữ nguyên tiêu đề và ID câu cũ. Đặt Active=FALSE để ngừng dùng một câu.</p>
         <button class="button" type="submit">Lưu bài kiểm tra</button>
-      </form>`;
+      </form>
+      </div>`;
     const parent = main.querySelector('#schedulePanel')?.parentElement;
     if (!parent) return;
     parent.append(panel);

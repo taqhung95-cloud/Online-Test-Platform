@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="mobile.css?v=20261130-lesson-scroll">
   <link rel="stylesheet" href="scrollbars.css?v=20261130">
   <script src="platform.js?v=20261122-enrollments"></script>
-  <script src="admin-authoring.js?v=7"></script>
+  <script src="admin-authoring.js?v=8"></script>
   <script src="enrollment-review.js?v=20261123-filter"></script>
   <style>
     .enrollment-review-list{list-style:none;margin:0;padding:0}
@@ -3518,28 +3518,36 @@ body.v5 .v5-admin-dashboard .v5-admin-picker{
   align-self:start;
 }
 body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring]{
+  display:flex;
+  flex-direction:column;
+  min-block-size:0;
+  overflow:clip;
+}
+body.v5 .v5-admin-dashboard .v5-exam-editor{
   container:exam-editor / inline-size;
   min-block-size:0;
-  overflow-y:auto;
+  padding-inline-end:6px;
+  overflow-x:hidden;
+  scrollbar-gutter:stable;
 }
-body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring]>label{
+body.v5 .v5-admin-dashboard .v5-exam-editor>label{
   inline-size:min(100%,28rem);
 }
-body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring]>[role=status]:empty{display:none}
-body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring]>form{
+body.v5 .v5-admin-dashboard .v5-exam-editor>[role=status]:empty{display:none}
+body.v5 .v5-admin-dashboard .v5-exam-editor>form{
   grid-template-columns:minmax(0,1fr);
   align-items:start;
   gap:var(--admin-form-gap);
   margin-block-start:var(--admin-form-gap);
   padding-block:0;
 }
-body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring]>form>label:has([name=active]){
+body.v5 .v5-admin-dashboard .v5-exam-editor>form>label:has([name=active]){
   display:flex;
   align-items:center;
   gap:8px;
   min-block-size:44px;
 }
-body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring]>form>details{
+body.v5 .v5-admin-dashboard .v5-exam-editor>form>details{
   border:1px solid var(--sg-line);
   border-radius:var(--sg-control-radius);
   background:var(--sg-glass-base);
@@ -3574,22 +3582,23 @@ body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring] [data-question-f
   padding:12px;
   border-block-start:1px solid var(--sg-line);
 }
-body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring]>form>button[type=submit]{
+body.v5 .v5-admin-dashboard .v5-exam-editor>form>button[type=submit]{
   grid-column:1/-1;
   justify-self:end;
 }
 @container exam-editor (min-width:40rem){
-  body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring]>form{grid-template-columns:repeat(3,minmax(0,1fr))}
-  body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring]>form>label:has([name=title]){grid-column:span 2}
-  body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring]>form>:is(details,p,label:has([name=description],[name=active],[name=csvFile],[name=csv])){grid-column:1/-1}
+  body.v5 .v5-admin-dashboard .v5-exam-editor>form{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body.v5 .v5-admin-dashboard .v5-exam-editor>form>label:has([name=title]){grid-column:span 2}
+  body.v5 .v5-admin-dashboard .v5-exam-editor>form>:is(details,p,label:has([name=description],[name=active],[name=csvFile],[name=csv])){grid-column:1/-1}
   body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring] [data-question-fields]{grid-template-columns:repeat(2,minmax(0,1fr))}
   body.v5 .v5-admin-dashboard [data-question-fields] label:has(textarea){grid-column:1/-1}
 }
 @media (max-width:68rem), (max-width:75rem) and (pointer:coarse){
-  body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring].v5-panel-scroll{
+  body.v5 .v5-admin-dashboard .v5-exam-editor.v5-panel-scroll{
     overflow:visible!important;
     overscroll-behavior:auto;
     scrollbar-gutter:auto;
+    padding-inline-end:0;
   }
 }
 body.v5 .v5-admin-dashboard :is(#learningCourseForm,#scheduleForm){
@@ -3643,7 +3652,7 @@ body.v5 .v5-admin-dashboard :is(#learningAdmin,#schedulePanel)>.v5-pagehead{
   background:transparent;
 }
 body.v5 .v5-admin-dashboard #learningAdmin .learning-content{padding-block-start:0}
-body.v5 :is(#learningAdmin,[data-admin-section=exam-authoring]).v5-panel-scroll{
+body.v5 #learningAdmin.v5-panel-scroll{
   scrollbar-gutter:stable;
 }
 .lesson-materials{
@@ -7335,7 +7344,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
      ['rankingTable','Bảng xếp hạng'],['attemptTable','Lịch sử thi'],
      ['learningAdmin','Quản lý khóa học và video'],['schedulePanel','Lịch kiểm tra'],['enrollmentReview','Yêu cầu tham gia khóa học']
    ])scrollPanel($('#'+id),label);
-   scrollPanel($('[data-admin-section=exam-authoring]',root),'Thiết lập bài kiểm tra');
+   scrollPanel($('.v5-exam-editor',root),'Thiết lập bài kiểm tra');
    const device=$('#unlinkDeviceButton',root);
    if(device&&!device.closest('.v5-admin-device')){
      const deviceSection=document.createElement('section');
