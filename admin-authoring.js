@@ -6,11 +6,16 @@
     const status = form.querySelector('[role=status]');
     const progress = form.querySelector('progress');
     const input = form.elements.file;
+    const titles = form.elements.title;
+    const fileList = form.querySelector('.training-file-list');
+    const fileName = form.querySelector('#trainingFileName');
+    const accepted = new Set(input.accept.split(','));
+    const extension = file => /\.[^.]+$/.exec(file.name)?.[0] || '';
     const minimumChunk = 256 * 1024;
     const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-    let job;
-    async function checkUpload() {
-      status.textContent = 'Đang kiểm tra phần Drive đã nhận…';
+    let jobs = [];
+    async function checkUpload(job, report) {
+      report('Đang kiểm tra phần Drive đã nhận…');
       try {
         return await request('adminUploadLessonChunk', {uploadId:job.id, offset:0});
       } catch (error) {
@@ -19,7 +24,7 @@
         return request('adminUploadLessonChunk', {uploadId:job.id, offset:0});
       }
     }
-    function recordProgress(result) {
+    function recordProgress(job, result, report) {
       const offset = result.offset;
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > job.file.size ||
           (result.done && offset !== job.file.size)) {
@@ -28,83 +33,124 @@
       job.offset = offset;
       job.done = result.done === true;
       progress.value = offset;
-      status.textContent = job.done
-        ? 'Đã lưu bài học. Đang cập nhật danh sách…'
-        : 'Drive đã nhận ' + Math.floor(100 * offset / job.file.size) + '%';
+      report(job.done ? 'Đã lưu bài học.' : 'Drive đã nhận ' + Math.floor(100 * offset / job.file.size) + '%');
     }
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (button.disabled || !form.reportValidity()) return;
-      const file = input.files[0];
-      const title = form.elements.title.value.trim();
-      if (!file?.size || !title) {
-        status.textContent = 'Nhập tên bài học và chọn tệp có nội dung.';
-        return;
-      }
-      if (job?.file !== file || job.title !== title) job = {id:crypto.randomUUID(), file, title, offset:0};
-      button.disabled = input.disabled = form.elements.title.disabled = true;
+    async function upload(job, report) {
+      const {file, title}=job;
       progress.hidden = false;
       progress.max = file.size;
       progress.value = job.offset;
-      status.textContent = 'Đang chuẩn bị tải lên Drive…';
+      progress.setAttribute('aria-label','Tiến độ tải '+file.name);
+      report('Đang chuẩn bị tải lên Drive…');
+      if (job.started) recordProgress(job, await checkUpload(job, report), report);
+      if (!job.started) {
+        const {chunkSize, variableChunks} = await request('adminBeginLessonUpload', {
+          uploadId:job.id, learningId, title, fileName:file.name, size:file.size, variableChunks:true
+        });
+        if (!Number.isSafeInteger(chunkSize) || chunkSize < 1) throw new Error('Máy chủ chưa gửi kích thước phần tải hợp lệ.');
+        job.started = true;
+        job.variableChunks = variableChunks === true;
+        job.chunkSize = job.variableChunks && file.size <= 32 * 1024 * 1024
+          ? Math.min(chunkSize, 1024 * 1024)
+          : chunkSize;
+      }
+      let stalls = 0;
+      while (!job.done && form.isConnected) {
+        const offset = job.offset;
+        const blob = file.slice(offset, offset + job.chunkSize);
+        if (!blob.size) {
+          recordProgress(job, await checkUpload(job, report), report);
+          if (!job.done && job.offset >= file.size) throw new Error('Drive đang xác nhận tệp. Bấm Thử lại để kiểm tra.');
+          continue;
+        }
+        const data = await new Promise((resolve,reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',')[1]);
+          reader.onerror = () => reject(new Error('Không đọc được tệp đã chọn.'));
+          reader.readAsDataURL(blob);
+        });
+        let result;
+        try {
+          result = await request('adminUploadLessonChunk', {uploadId:job.id, offset, data});
+        } catch (error) {
+          if (!error.isTransportError) throw error;
+          result = await checkUpload(job, report);
+        }
+        recordProgress(job, result, report);
+        if (job.done || job.offset > offset) { stalls = 0; continue; }
+        if (++stalls >= 3) throw new Error('Drive chưa nhận thêm dữ liệu. Bấm Thử lại để tiếp tục.');
+        if (job.variableChunks) job.chunkSize = Math.max(minimumChunk,
+          Math.floor(job.chunkSize / (2 * minimumChunk)) * minimumChunk);
+        await pause(700 * stalls);
+      }
+    }
+    input.addEventListener('change', () => {
+      const files = [...input.files];
+      jobs = [];
+      fileName.textContent = files.length === 1 ? files[0].name : files.length ? `${files.length} tệp đã chọn` : 'Chưa chọn tệp';
+      fileName.title = files.length === 1 ? files[0].name : '';
+      fileList.replaceChildren(...files.map(file => {
+        const item = document.createElement('li');
+        item.textContent = file.name;
+        return item;
+      }));
+      fileList.hidden = files.length < 2;
+      titles.value = files.map(file => file.name.slice(0, file.name.length - extension(file).length).trim().slice(0,150)).join('\n');
+      titles.readOnly = false;
+      progress.hidden = true;
+      status.textContent = '';
+      button.textContent = 'Tải lên và thêm bài học';
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (button.disabled || !form.reportValidity()) return;
+      if (!jobs.length) {
+        const files = [...input.files];
+        const names = titles.value.trimEnd().split('\n').map(title => title.trim());
+        if (names.length !== files.length || names.some(title => !title || title.length > 150)) {
+          status.textContent = `Nhập đúng ${files.length} tên bài học. Mỗi dòng một tên, tối đa 150 ký tự.`;
+          titles.focus();
+          return;
+        }
+        const invalid = files.find(file => !file.size || !accepted.has(extension(file).toLowerCase()) || file.name.length > 240);
+        if (invalid) {
+          status.textContent = `Tệp không hợp lệ: ${invalid.name}. Hãy chọn lại danh sách tệp.`;
+          return;
+        }
+        jobs = files.map((file,index) => ({id:crypto.randomUUID(),file,title:names[index],offset:0}));
+      }
+      button.disabled = input.disabled = titles.readOnly = true;
+      let current;
       try {
-        if (!job.done && job.started) recordProgress(await checkUpload());
-        if (!job.started) {
-          const {chunkSize, variableChunks} = await request('adminBeginLessonUpload', {
-            uploadId:job.id, learningId, title, fileName:file.name, size:file.size, variableChunks:true
+        for (const [index,job] of jobs.entries()) {
+          if (!form.isConnected) return;
+          if (job.done) continue;
+          current = job;
+          await upload(job, message => {
+            status.textContent = `Tệp ${index+1}/${jobs.length} · ${job.file.name} — ${message}`;
           });
-          if (!Number.isSafeInteger(chunkSize) || chunkSize < 1) throw new Error('Máy chủ chưa gửi kích thước phần tải hợp lệ.');
-          job.started = true;
-          job.variableChunks = variableChunks === true;
-          job.chunkSize = job.variableChunks && file.size <= 32 * 1024 * 1024
-            ? Math.min(chunkSize, 1024 * 1024)
-            : chunkSize;
         }
-        let stalls = 0;
-        while (!job.done) {
-          const offset = job.offset;
-          const blob = file.slice(offset, offset + job.chunkSize);
-          if (!blob.size) {
-            recordProgress(await checkUpload());
-            if (!job.done && job.offset >= file.size) throw new Error('Drive đang xác nhận tệp. Bấm Thử lại để kiểm tra.');
-            continue;
-          }
-          const data = await new Promise((resolve,reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result).split(',')[1]);
-            reader.onerror = () => reject(new Error('Không đọc được tệp đã chọn.'));
-            reader.readAsDataURL(blob);
-          });
-          let result;
-          try {
-            result = await request('adminUploadLessonChunk', {uploadId:job.id, offset, data});
-          } catch (error) {
-            if (!error.isTransportError) throw error;
-            result = await checkUpload();
-          }
-          recordProgress(result);
-          if (job.done || job.offset > offset) { stalls = 0; continue; }
-          if (++stalls >= 3) throw new Error('Drive chưa nhận thêm dữ liệu. Bấm Thử lại để tiếp tục.');
-          if (job.variableChunks) job.chunkSize = Math.max(minimumChunk,
-            Math.floor(job.chunkSize / (2 * minimumChunk)) * minimumChunk);
-          await pause(700 * stalls);
-        }
-        await refresh();
+        if (!form.isConnected) return;
+        status.textContent = `Đã lưu ${jobs.length} bài học. Đang cập nhật danh sách…`;
+        await refresh(jobs.length);
       } catch (error) {
-        if (job.done) {
-          status.textContent = 'Bài học đã được lưu. Bấm Thử lại để cập nhật danh sách.';
-        } else if (/Lượt tải tệp đã hết hạn/i.test(error.message)) {
-          job = undefined;
-          progress.value = 0;
-          status.textContent = 'Lượt tải đã hết hạn. Bấm Thử lại để bắt đầu lại với tệp đã chọn.';
+        const saved = jobs.filter(job => job.done).length;
+        if (saved === jobs.length) {
+          status.textContent = `Đã lưu ${saved} bài học. Bấm Thử lại để cập nhật danh sách.`;
         } else {
-          status.textContent = error.isTransportError
-            ? 'Chưa nhận được xác nhận từ Drive. Bấm Thử lại để tiếp tục với tệp đã chọn.'
+          let message = error.isTransportError
+            ? 'Chưa nhận được xác nhận từ Drive. Bấm Thử lại để tiếp tục.'
             : error.message;
+          if (/Lượt tải tệp đã hết hạn/i.test(message)) {
+            Object.assign(current,{id:crypto.randomUUID(),started:false,offset:0});
+            progress.value = 0;
+            message = 'Lượt tải đã hết hạn. Bấm Thử lại để tải lại tệp này.';
+          }
+          status.textContent = `Đã lưu ${saved}/${jobs.length} bài. ${current.file.name} — ${message}`;
         }
         button.textContent = 'Thử lại';
       } finally {
-        button.disabled = input.disabled = form.elements.title.disabled = false;
+        button.disabled = input.disabled = false;
       }
     });
   }
@@ -263,27 +309,26 @@
     form.className = 'learning-form';
     form.id = 'trainingUploadForm';
     form.innerHTML = `
-      <label>Tên bài học<input name="title" required maxlength="150"></label>
-      <label>Tệp video, PDF hoặc PowerPoint
+      <label>Tệp video, PDF hoặc Microsoft Office
         <span class="training-file-picker">
-          <input name="file" type="file" required accept=".mp4,.webm,.mov,.m4v,.pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx"
+          <input name="file" type="file" required multiple accept=".mp4,.webm,.mov,.m4v,.pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx"
             aria-label="Chọn tệp đào tạo" aria-describedby="trainingFileName">
-          <span class="training-file-button" aria-hidden="true">Chọn tệp</span>
+          <span class="training-file-button" aria-hidden="true">Chọn các tệp</span>
           <span id="trainingFileName" class="training-file-name" aria-live="polite">Chưa chọn tệp</span>
         </span>
+      </label>
+      <ol class="training-file-list" aria-label="Thứ tự tệp đã chọn" hidden></ol>
+      <label>Tên bài học
+        <textarea name="title" rows="3" required aria-describedby="trainingTitleHint"></textarea>
+        <small id="trainingTitleHint">Mỗi dòng một tên, theo thứ tự tệp đã chọn. Có thể dán nhiều tên cùng lúc.</small>
       </label>
       <button class="button" type="submit">Tải lên và thêm bài học</button>
       <progress hidden aria-label="Tiến độ tải tài liệu"></progress>
       <p role="status" aria-live="polite"></p>`;
-    const name = form.querySelector('#trainingFileName');
-    form.elements.file.addEventListener('change', () => {
-      name.textContent = form.elements.file.files[0]?.name || 'Chưa chọn tệp';
-      name.title = form.elements.file.files[0]?.name || '';
-    });
     option.append(form);
-    bindUpload(form, request, course.id, async () => {
+    bindUpload(form, request, course.id, async count => {
       const updated = await request('adminLearningCatalog');
-      if (form.isConnected) refresh(updated);
+      if (form.isConnected) refresh(updated,count);
     });
   }
 

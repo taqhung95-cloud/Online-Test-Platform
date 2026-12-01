@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="mobile.css?v=20261130-lesson-scroll">
   <link rel="stylesheet" href="scrollbars.css?v=20261130">
   <script src="platform.js?v=20261122-enrollments"></script>
-  <script src="admin-authoring.js?v=8"></script>
+  <script src="admin-authoring.js?v=9"></script>
   <script src="enrollment-review.js?v=20261123-filter"></script>
   <style>
     .enrollment-review-list{list-style:none;margin:0;padding:0}
@@ -3510,6 +3510,8 @@ body.v5 .v5-admin-dashboard :is(#learningAdmin,#schedulePanel)>summary{
   background:transparent;
 }
 body.v5 .v5-admin-dashboard #learningAdmin .learning-content{
+  block-size:auto;
+  overflow:visible;
   gap:10px;
   padding-block-start:12px;
 }
@@ -3517,19 +3519,27 @@ body.v5 .v5-admin-dashboard .v5-admin-picker{
   inline-size:min(100%,28rem);
   align-self:start;
 }
-body.v5 .v5-admin-dashboard [data-admin-section=exam-authoring]{
+body.v5 .v5-admin-dashboard :is([data-admin-section=exam-authoring],#learningAdmin[open]){
   display:flex;
   flex-direction:column;
   min-block-size:0;
   overflow:clip;
+  padding-block:16px;
+  padding-inline-end:16px;
 }
-body.v5 .v5-admin-dashboard .v5-exam-editor{
-  container:exam-editor / inline-size;
+body.v5 .v5-admin-dashboard #learningAdmin[open]::details-content{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-block-size:0;
+}
+body.v5 .v5-admin-dashboard :is(.v5-exam-editor,.v5-course-editor){
   min-block-size:0;
   padding-inline-end:6px;
   overflow-x:hidden;
   scrollbar-gutter:stable;
 }
+body.v5 .v5-admin-dashboard .v5-exam-editor{container:exam-editor / inline-size}
 body.v5 .v5-admin-dashboard .v5-exam-editor>label{
   inline-size:min(100%,28rem);
 }
@@ -3594,7 +3604,7 @@ body.v5 .v5-admin-dashboard .v5-exam-editor>form>button[type=submit]{
   body.v5 .v5-admin-dashboard [data-question-fields] label:has(textarea){grid-column:1/-1}
 }
 @media (max-width:68rem), (max-width:75rem) and (pointer:coarse){
-  body.v5 .v5-admin-dashboard .v5-exam-editor.v5-panel-scroll{
+  body.v5 .v5-admin-dashboard :is(.v5-exam-editor,.v5-course-editor).v5-panel-scroll{
     overflow:visible!important;
     overscroll-behavior:auto;
     scrollbar-gutter:auto;
@@ -3652,9 +3662,6 @@ body.v5 .v5-admin-dashboard :is(#learningAdmin,#schedulePanel)>.v5-pagehead{
   background:transparent;
 }
 body.v5 .v5-admin-dashboard #learningAdmin .learning-content{padding-block-start:0}
-body.v5 #learningAdmin.v5-panel-scroll{
-  scrollbar-gutter:stable;
-}
 .lesson-materials{
   display:grid;
   align-content:start;
@@ -3713,6 +3720,8 @@ body.v5 .lesson-material-option .learning-form{
 .training-file-picker input[type=file]{position:absolute;inset:0;inline-size:100%;block-size:100%;margin:0;opacity:0;cursor:pointer}
 .training-file-picker .training-file-button{flex:none;padding:5px 8px;border-radius:6px;background:var(--sg-glass-base);color:var(--sg-action);font-weight:600}
 .training-file-picker .training-file-name{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sg-muted)}
+.training-file-list{margin:0;padding-inline-start:1.5rem;min-inline-size:0;overflow-wrap:anywhere}
+#trainingTitleHint{color:var(--sg-muted);font-weight:400}
 body.v5 .v5-admin-dashboard .v5-admin-device{
   display:flex;
   flex-wrap:wrap;
@@ -4195,8 +4204,10 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
       <p id="portalNavigationStatus" role="status"></p>
       <details id="learningAdmin" class="panel learning-admin" data-admin-section="learning" hidden>
         <summary>Quản lý khóa học, video và chứng nhận</summary>
-        <p class="learning-status" role="status"></p>
-        <div class="learning-content"></div>
+        <div class="v5-course-editor" role="region">
+          <p class="learning-status" role="status"></p>
+          <div class="learning-content"></div>
+        </div>
       </details>
       <section id="enrollmentReview" class="panel" data-admin-section="enrollments" aria-labelledby="v2AdminTitle" hidden>
         <div class="enrollment-review-controls">
@@ -7342,8 +7353,9 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
    for(const [id,label] of [
      ['categoryList','Tỷ lệ chính xác theo phần'],['companyTable','Chất lượng theo công ty'],
      ['rankingTable','Bảng xếp hạng'],['attemptTable','Lịch sử thi'],
-     ['learningAdmin','Quản lý khóa học và video'],['schedulePanel','Lịch kiểm tra'],['enrollmentReview','Yêu cầu tham gia khóa học']
+     ['schedulePanel','Lịch kiểm tra'],['enrollmentReview','Yêu cầu tham gia khóa học']
    ])scrollPanel($('#'+id),label);
+   scrollPanel($('.v5-course-editor',root),'Quản lý khóa học và video');
    scrollPanel($('.v5-exam-editor',root),'Thiết lập bài kiểm tra');
    const device=$('#unlinkDeviceButton',root);
    if(device&&!device.closest('.v5-admin-device')){
@@ -8020,9 +8032,9 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
         render(saved, selected || createKey || saved.courses.find(item => !data.courses.some(old => old.id === item.id))?.id);
       }, status);
       if (!course) return;
-      if (data.authoringReady) AdminAuthoring.installCourseUpload(content.querySelector('.lesson-material-sources'), course, request, updated => {
+      if (data.authoringReady) AdminAuthoring.installCourseUpload(content.querySelector('.lesson-material-sources'), course, request, (updated,count) => {
         render(updated, selected);
-        status.textContent = 'Đã thêm bài học.';
+        status.textContent = `Đã thêm ${count} bài học.`;
       });
       const lessonForm = content.querySelector('#learningLessonForm');
       content.querySelectorAll('[data-edit-lesson]').forEach(button => button.onclick = () => {
