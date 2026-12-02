@@ -45,7 +45,12 @@ body:has(#examView:not([hidden])) .portal-notice-trigger,
   background: #f2f8fc;
   color: #172936;
 }
-.portal-notices::backdrop { background: #182a4170; }
+.portal-notices:modal { overscroll-behavior: contain; }
+.portal-notices::backdrop {
+  background: #182a4170;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
 .portal-notices header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .portal-notices header h2 { margin: 0; font-size: 1.25rem; }
 .portal-notices > p:empty { display: none; }
