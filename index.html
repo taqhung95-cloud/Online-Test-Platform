@@ -5066,7 +5066,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
           const registeredEmail = registrationEmail.value.trim();
           registrationMessage.textContent = data.message;
           registrationMessage.classList.add("success");
-          if(data.status==='PENDING_APPROVAL')window.PortalNotifications.recordRegistration(registeredEmail);
+          if(data.status==='PENDING_APPROVAL')window.PortalNotifications?.recordRegistration(registeredEmail);
       emailInput.value = registeredEmail;
           window.setTimeout(() => {
             showLoginForm();
@@ -5096,7 +5096,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
         password:document.getElementById('registrationPassword').value,passwordSalt:passwordSalt()
       });
       registrationForm.reset();
-      if(data.status==='PENDING_APPROVAL')window.PortalNotifications.recordRegistration(registeredEmail);
+      if(data.status==='PENDING_APPROVAL')window.PortalNotifications?.recordRegistration(registeredEmail);
       emailInput.value = registeredEmail;
       showLoginForm();
       loginMessage.classList.add("success");
@@ -6006,7 +6006,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
     function seed(data){
       home=data;
       homeExpiresAt=Date.now()+60_000;
-      window.PortalNotifications.observeHome(data);
+      window.PortalNotifications?.observeHome(data);
     }
     function invalidate(){
       homeExpiresAt=0;
@@ -6306,7 +6306,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
           // An approved card needs the lesson data from learningHome.
           if (course && course.enrollmentStatus !== 'APPROVED') {
             course.enrollmentStatus = alreadyApproved ? 'PENDING' : result.status;
-            window.PortalNotifications.observeHome(home);
+            window.PortalNotifications?.observeHome(home);
           }
         } catch (error) {
           verifyEnrollment = error.uncertain === true;
@@ -6372,7 +6372,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
       if(lesson)lesson.completed=true;
       if(original!==home||homeRequest)invalidate();
     }
-    window.PortalNotifications.configureLearner(getLearningHome);
+    window.PortalNotifications?.configureLearner(getLearningHome);
     window.LearningPortal = {getHome:()=>home,completeLesson,select,seed,invalidate,cancelNavigation,
       getPlayback:(learningId,lessonId)=>request('getLearningPlayback',{learningId,lessonId}),
       open:()=>select('overview'),close:()=>{cancelNavigation();invalidate();home=null;enrollmentWrites.clear();enrollmentErrors.clear();}};
@@ -6504,7 +6504,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
  side.append(nav);
  const bottom=document.createElement('div');bottom.className='v4-bottom';bottom.innerHTML='<div class="v4-person"><span class="v4-avatar" aria-hidden="true"></span><span><strong class="v4-name"></strong><small class="v4-company"></small></span></div>';
  window.setPortalAccount=(account,detail='')=>{
-   window.PortalNotifications.setAccount(account,detail==='Quản trị viên'?'admin':'learner');
+   window.PortalNotifications?.setAccount(account,detail==='Quản trị viên'?'admin':'learner');
    const name=String(account?.name||account?.email||'').trim();
    bottom.querySelector('.v4-name').textContent=name;
    bottom.querySelector('.v4-avatar').textContent=name.split(/\s+/).at(-1).slice(0,1).toLocaleUpperCase('vi');
@@ -6520,7 +6520,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
  const drawer=document.createElement('dialog');drawer.id='mobilePortalDrawer';drawer.className='v4-drawer';drawer.setAttribute('aria-label','Điều hướng');document.body.append(drawer);
  const mobileNavigation=matchMedia('(max-width: 68rem), (max-width: 75rem) and (pointer: coarse)');
  const opener=mobile.querySelector('button');
- window.PortalNotifications.mount(bottom,opener,target=>{
+ window.PortalNotifications?.mount(bottom,opener,target=>{
    const button=[...nav.querySelectorAll('button')].find(item=>
      !item.hidden&&(item.dataset.adminPage===target||item.dataset.v4Tab===target));
    button?.click();
@@ -7599,9 +7599,9 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
         const data=await Portal.request(APPS_SCRIPT_URL,action,payload);
         if(epoch===adminEpoch){
           if(action==='adminParticipantAccounts'&&payload.status==='PENDING')
-            window.PortalNotifications.observeQueue('participants',data.total);
+            window.PortalNotifications?.observeQueue('participants',data.total);
           if(action==='adminLearningEnrollments'&&Array.isArray(data.requests))
-            window.PortalNotifications.observeQueue('enrollments',data.requests.length);
+            window.PortalNotifications?.observeQueue('enrollments',data.requests.length);
         }
         if(epoch===adminEpoch&&(['saveLearningContent','adminSaveExam'].includes(action)||action==='adminUploadLessonChunk'&&data.done))
           window.LearningPortal?.invalidate();
@@ -7614,7 +7614,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
 
     function enableAdminFeatures(admin) {
       adminVerified = true;
-      window.PortalNotifications.configureAdmin(async ()=>{
+      window.PortalNotifications?.configureAdmin(async ()=>{
         const results=await Promise.allSettled([
           requestAdmin('adminParticipantAccounts',{adminToken,status:'PENDING',page:1}),
           requestAdmin('adminLearningEnrollments',{adminToken})
