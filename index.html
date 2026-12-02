@@ -14,8 +14,8 @@
   <script src="enrollment-review.js?v=20261202-shared-style"></script>
   <link rel="stylesheet" href="participant-admin.css?v=20261202-bulk-approval">
   <script defer src="participant-admin.js?v=20261202-bulk-approval"></script>
-  <link rel="stylesheet" href="portal-notifications.css?v=20261202-modal">
-  <script src="portal-notifications.js?v=20261202"></script>
+  <link rel="stylesheet" href="portal-notifications.css?v=20261202-dropdown">
+  <script src="portal-notifications.js?v=20261202-dropdown"></script>
   <style>
     .enrollment-review-list{list-style:none;margin:0;padding:0}
     :is(.enrollment-review-row,.admin-review-row){flex-wrap:wrap;overflow-wrap:anywhere}
@@ -6520,11 +6520,6 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
  const drawer=document.createElement('dialog');drawer.id='mobilePortalDrawer';drawer.className='v4-drawer';drawer.setAttribute('aria-label','Điều hướng');document.body.append(drawer);
  const mobileNavigation=matchMedia('(max-width: 68rem), (max-width: 75rem) and (pointer: coarse)');
  const opener=mobile.querySelector('button');
- window.PortalNotifications?.mount(bottom,opener,target=>{
-   const button=[...nav.querySelectorAll('button')].find(item=>
-     !item.hidden&&(item.dataset.adminPage===target||item.dataset.v4Tab===target));
-   button?.click();
- });
  opener.onclick=()=>{drawer.append(side);const toggle=side.querySelector('.v4-toggle');toggle.setAttribute('aria-label','Đóng menu');toggle.title='Đóng menu';drawer.showModal();opener.setAttribute('aria-expanded','true');};
  drawer.addEventListener('close',()=>{shell.prepend(side);collapse();opener.setAttribute('aria-expanded','false');opener.focus();});
  drawer.addEventListener('click',e=>{if(e.target===drawer)drawer.close();});
@@ -6596,6 +6591,11 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
  logoToggle.prepend(wordmark);
  side.prepend(head);
  head.append(logoToggle);
+ window.PortalNotifications?.mount(head,$('.v4-mobile .v4-menu'),target=>{
+   const button=[...sideNav.querySelectorAll('button')].find(item=>
+     !item.hidden&&(item.dataset.adminPage===target||item.dataset.v4Tab===target));
+   button?.click();
+ });
  const logoutButton=$('.v4-bottom #logoutButton',side);
  if(logoutButton){
    const logoutLabel=logoutButton.textContent.trim()||'Đăng xuất';

@@ -7,7 +7,7 @@ window.PortalNotifications = (() => {
   const pollMs = 120000;
   let identity = '', role = '', epoch = 0, lastCheck = 0, pending, openTarget, learnerLoader;
   let adminLoader, courses = [], counts = {}, seen = new Set(), checked = false, accountApproved = false;
-  let dialog, list, message, refreshButton, renderedEntries;
+  let panel, list, message, refreshButton, renderedEntries, invoker, nativePopover;
   const triggers = [];
 
   const readKey = () => 'sungrow_review_notices_v1:' + identity;
@@ -30,7 +30,7 @@ window.PortalNotifications = (() => {
       + Number(accountApproved&&!seen.has(accountApprovalKey));
 
   function render() {
-    if (!dialog) return;
+    if (!panel) return;
     const count = countNotices();
     for (const trigger of triggers) {
       trigger.hidden = !identity;
@@ -39,7 +39,7 @@ window.PortalNotifications = (() => {
       badge.hidden = !count;
       badge.textContent = count > 99 ? '99+' : String(count);
     }
-    if (!dialog.open) return;
+    if (!isOpen()) return;
     const entries = role === 'admin'
       ? queues.filter(queue=>counts[queue.key]>0).map(queue=>({
           title:queue.label,status:counts[queue.key]+' yêu cầu chờ duyệt',target:queue.target
@@ -61,11 +61,11 @@ window.PortalNotifications = (() => {
         const status = document.createElement('span');
         status.textContent = entry.status;
         button.append(title,status);
-        button.onclick = () => { dialog.close(); openTarget(entry.target); };
+        button.onclick = () => { closePanel(); openTarget(entry.target); };
         item.append(button);
         return item;
       }));
-      if (focused) dialog.querySelector('header button').focus();
+      if (focused) panel.querySelector('h2').focus({preventScroll:true});
     }
     refreshButton.disabled = Boolean(pending);
   }
@@ -73,7 +73,7 @@ window.PortalNotifications = (() => {
     message.textContent = text || (checked && !list.children.length ? 'Bạn chưa có thông báo.' : '');
   }
   function markSeen() {
-    if (role !== 'learner' || !dialog.open) return;
+    if (role !== 'learner' || !isOpen()) return;
     courses.filter(reviewed).forEach(course=>seen.add(courseKey(course)));
     if (accountApproved) seen.add(accountApprovalKey);
     saveSeen();
@@ -91,14 +91,14 @@ window.PortalNotifications = (() => {
     saveSeen();
     checked = true;
     render();
-    if (dialog.open) setMessage();
+    if (isOpen()) setMessage();
   }
   function observeQueue(key, count) {
     if (role !== 'admin' || !Number.isInteger(count) || count < 0) return;
     counts[key] = count;
     checked = true;
     render();
-    if (dialog.open && !pending) setMessage();
+    if (isOpen() && !pending) setMessage();
   }
   async function refresh(force = false) {
     if (!identity || pending || document.hidden || !document.querySelector('#examView')?.hidden) return;
@@ -111,7 +111,7 @@ window.PortalNotifications = (() => {
     const job = Promise.resolve().then(load);
     pending = job;
     render();
-    if (dialog.open) setMessage('Đang cập nhật…');
+    if (isOpen()) setMessage('Đang cập nhật…');
     let errorMessage = '';
     try {
       await job;
@@ -121,7 +121,7 @@ window.PortalNotifications = (() => {
       if (current === epoch && pending === job) {
         pending = null;
         render();
-        if (dialog.open) setMessage(errorMessage);
+        if (isOpen()) setMessage(errorMessage);
       }
     }
   }
@@ -141,9 +141,44 @@ window.PortalNotifications = (() => {
     checked = false;
     pending = null;
     lastCheck = 0;
-    if (dialog?.open) dialog.close();
+    if (isOpen()) closePanel();
     render();
     if (identity && role === 'admin') void refresh();
+  }
+  function isOpen() {
+    return Boolean(panel && (nativePopover ? panel.matches(':popover-open') : !panel.hidden));
+  }
+  function positionPanel() {
+    if (!invoker?.getClientRects().length) {
+      if (isOpen()) closePanel();
+      return;
+    }
+    const anchor = invoker.getBoundingClientRect();
+    const edge = 12;
+    const width = Math.min(360,document.documentElement.clientWidth - edge * 2);
+    const top = anchor.bottom + 8;
+    panel.style.width = width + 'px';
+    panel.style.left = Math.max(edge,Math.min(anchor.right,document.documentElement.clientWidth-edge)-width) + 'px';
+    panel.style.top = top + 'px';
+    panel.style.maxHeight = Math.max(0,Math.min(420,window.innerHeight-top-edge)) + 'px';
+  }
+  function syncPopover() {
+    const open = isOpen();
+    for (const button of triggers) button.setAttribute('aria-expanded',String(open && button===invoker));
+    if (!open) return;
+    markSeen();
+    render();
+    setMessage();
+    void refresh(!checked || Date.now()-lastCheck>=pollMs);
+  }
+  function closePanel(restoreFocus = false) {
+    if (!isOpen()) return;
+    if (nativePopover) panel.hidePopover();
+    else {
+      panel.hidden = true;
+      syncPopover();
+    }
+    if (restoreFocus) invoker?.focus({preventScroll:true});
   }
   function triggerButton() {
     const button = document.createElement('button');
@@ -151,34 +186,53 @@ window.PortalNotifications = (() => {
     button.type = 'button';
     button.hidden = true;
     button.setAttribute('aria-controls','portalNotifications');
-    button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-expanded','false');
     button.setAttribute('aria-label','Thông báo');
-    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9m-8 12a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="v4-label" aria-hidden="true">Thông báo</span><b hidden aria-hidden="true"></b>';
+    button.title = 'Thông báo';
+    if (nativePopover) button.setAttribute('popovertarget','portalNotifications');
+    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9m-8 12a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><b hidden aria-hidden="true"></b>';
     button.onclick = () => {
-      if (!identity || dialog.open) return;
-      dialog.showModal();
-      markSeen();
-      render();
-      setMessage();
-      void refresh(!checked || Date.now()-lastCheck>=pollMs);
+      invoker = button;
+      positionPanel();
+      if (nativePopover) return;
+      if (isOpen()) closePanel();
+      else {
+        panel.hidden = false;
+        syncPopover();
+        panel.querySelector('h2').focus({preventScroll:true});
+      }
     };
     triggers.push(button);
     return button;
   }
-  function mount(desktop, mobileMenu, navigate) {
+  function mount(desktopHeader, mobileMenu, navigate) {
     openTarget = navigate;
-    dialog = document.createElement('dialog');
-    dialog.id = 'portalNotifications';
-    dialog.className = 'portal-notices';
-    dialog.setAttribute('aria-labelledby','portalNoticeTitle');
-    dialog.innerHTML = '<header><h2 id="portalNoticeTitle">Thông báo</h2><form method="dialog"><button type="submit" class="button secondary-button" autofocus>Đóng</button></form></header><p role="status"></p><ul></ul><footer><button type="button" class="button secondary-button">Tải lại</button></footer>';
-    list = dialog.querySelector('ul');
-    message = dialog.querySelector('[role=status]');
-    refreshButton = dialog.querySelector('footer button');
+    panel = document.createElement('section');
+    panel.id = 'portalNotifications';
+    panel.className = 'portal-notices';
+    panel.setAttribute('aria-labelledby','portalNoticeTitle');
+    nativePopover = typeof panel.showPopover === 'function';
+    if (nativePopover) {
+      panel.setAttribute('popover','auto');
+      panel.addEventListener('toggle',syncPopover);
+    } else {
+      panel.hidden = true;
+      document.addEventListener('pointerdown',event=>{
+        if (isOpen() && !panel.contains(event.target) && !triggers.some(button=>button.contains(event.target))) closePanel();
+      });
+      document.addEventListener('keydown',event=>{
+        if (isOpen() && event.key==='Escape') closePanel(true);
+      });
+    }
+    panel.innerHTML = '<header><h2 id="portalNoticeTitle" tabindex="-1">Thông báo</h2><button type="button" class="portal-notice-refresh">Tải lại</button></header><p role="status"></p><ul></ul>';
+    list = panel.querySelector('ul');
+    message = panel.querySelector('[role=status]');
+    refreshButton = panel.querySelector('header button');
     refreshButton.onclick = () => refresh(true);
-    document.body.append(dialog);
-    desktop.prepend(triggerButton());
+    document.body.append(panel);
+    desktopHeader.append(triggerButton());
     mobileMenu.before(triggerButton());
+    window.addEventListener('resize',()=>{ if (isOpen()) positionPanel(); });
     setInterval(()=>refresh(),pollMs);
     document.addEventListener('visibilitychange',()=>refresh());
     window.addEventListener('focus',()=>refresh());

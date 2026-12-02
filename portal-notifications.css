@@ -1,75 +1,96 @@
 .portal-notice-trigger {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 6px 10px;
-  border: 1px solid var(--sg-line,#c4d2de);
+  display: inline-grid;
+  flex: 0 0 44px;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid transparent;
   border-radius: 10px;
-  background: var(--sg-input,#f7fbfd);
-  color: inherit;
-  font: inherit;
+  background: transparent;
+  color: var(--portal-ink,#172936);
   cursor: pointer;
 }
-.portal-notice-trigger svg { width: 22px; height: 22px; flex: none; }
+.portal-notice-trigger:is(:hover,[aria-expanded=true]) {
+  border-color: #e3c4ab;
+  background: #fff0e4;
+  color: #833b13;
+}
+.portal-notice-trigger svg { width: 22px; height: 22px; }
 .portal-notice-trigger b {
   display: grid;
-  place-items: center;
-  min-inline-size: 1.5em;
-  padding: 1px 4px;
-  margin-inline-start: auto;
-  border-radius: 20px;
-  color: #fff;
-  background: #914418;
-  font-size: .75rem;
-  line-height: 1.4;
-}
-.v4-mobile .portal-notice-trigger { margin-inline: auto 8px; }
-:is(.v4-mobile,.v4-collapsed .v4-bottom) .portal-notice-trigger .v4-label { display: none; }
-:is(.v4-mobile,.v4-collapsed .v4-bottom) .portal-notice-trigger b {
   position: absolute;
   inset: 1px 1px auto auto;
+  place-items: center;
+  min-inline-size: 17px;
+  min-block-size: 17px;
+  padding: 0 3px;
+  border-radius: 12px;
+  color: #fff;
+  background: #914418;
+  font-size: .68rem;
+  line-height: 1;
 }
+body.v5 .v5-sidehead:has(>.portal-notice-trigger:not([hidden])) > .v4-toggle {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+body.v5 .v5-sidehead > .v4-toggle > .v4-logo { max-inline-size: 100%; }
+body.v5.v4-collapsed .v4-shell .v5-sidehead:has(>.portal-notice-trigger:not([hidden])) {
+  flex-direction: column;
+  gap: 4px;
+}
+.v4-mobile .portal-notice-trigger { margin-inline: auto 6px; }
+.v4-drawer .portal-notice-trigger,
 body:has(#examView:not([hidden])) .portal-notice-trigger,
-.portal-notice-trigger[hidden], .portal-notice-trigger b[hidden] { display: none; }
+.portal-notice-trigger[hidden], .portal-notice-trigger b[hidden], .portal-notices[hidden] { display: none; }
 .portal-notices {
+  position: fixed;
+  z-index: 80;
+  inset: auto;
   box-sizing: border-box;
-  width: min(28rem, calc(100vw - 28px));
-  max-height: min(80dvh, 38rem);
-  padding: 16px;
-  border: 1px solid var(--sg-line,#c5d4df);
-  border-radius: 16px;
-  background: #f2f8fc;
-  color: #172936;
-}
-.portal-notices:modal { overscroll-behavior: contain; }
-.portal-notices::backdrop {
-  background: #182a4170;
-  overflow: hidden;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
   overscroll-behavior: contain;
+  border: 1px solid var(--sg-line,#c5d4df);
+  border-radius: 14px;
+  background: #f5f9fc;
+  color: #172936;
+  box-shadow: 0 12px 28px #263f5129;
 }
 .portal-notices header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.portal-notices header h2 { margin: 0; font-size: 1.25rem; }
+.portal-notices header h2 { margin: 0; font-size: 1rem; }
+.portal-notice-refresh {
+  min-block-size: 44px;
+  padding-inline: 8px;
+  border: 0;
+  background: transparent;
+  color: #833b13;
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.portal-notice-refresh:disabled { opacity: .65; cursor: wait; }
+.portal-notices > p { margin: 4px 0 8px; font-size: .85rem; }
 .portal-notices > p:empty { display: none; }
-.portal-notices ul { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+.portal-notices ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .portal-notices li button {
   display: grid;
-  gap: 4px;
+  gap: 3px;
   width: 100%;
   min-height: 44px;
-  padding: 12px;
+  padding: 9px 10px;
   text-align: start;
   overflow-wrap: anywhere;
   background: #fff;
   border: 1px solid var(--sg-line,#c5d4df);
-  border-radius: 10px;
+  border-radius: 8px;
   color: inherit;
   font: inherit;
+  font-size: .875rem;
   cursor: pointer;
 }
 .portal-notices li button:hover { background: #fff3e6; }
-.portal-notices li span { color: #455769; }
-.portal-notices footer { display: flex; justify-content: flex-end; }
+.portal-notices li span { color: #455769; font-size: .8125rem; }
