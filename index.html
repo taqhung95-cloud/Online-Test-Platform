@@ -12,8 +12,8 @@
   <script src="platform.js?v=20261202-participant-read"></script>
   <script src="admin-authoring.js?v=9"></script>
   <script src="enrollment-review.js?v=20261202-shared-style"></script>
-  <link rel="stylesheet" href="participant-admin.css?v=20261202-review-refresh">
-  <script defer src="participant-admin.js?v=20261202-review-refresh"></script>
+  <link rel="stylesheet" href="participant-admin.css?v=20261202-bulk-approval">
+  <script defer src="participant-admin.js?v=20261202-bulk-approval"></script>
   <style>
     .enrollment-review-list{list-style:none;margin:0;padding:0}
     :is(.enrollment-review-row,.admin-review-row){flex-wrap:wrap;overflow-wrap:anywhere}
@@ -40,7 +40,7 @@
     :is(.enrollment-review-row,.admin-review-row)[hidden],.enrollment-review-bulk[hidden],.enrollment-review-choice[hidden]{display:none}
     .enrollment-review-choice,.enrollment-review-bulk label{display:inline-flex;align-items:center;gap:8px;min-block-size:44px;cursor:pointer}
     .enrollment-review-choice{justify-content:center;min-inline-size:44px}
-    #enrollmentReview input[type=checkbox]{inline-size:1.25em;block-size:1.25em;min-height:0;margin:0;accent-color:#934618}
+    :is(#enrollmentReview,#participantAdmin) :is(.enrollment-review-choice,.enrollment-review-bulk) input[type=checkbox]{inline-size:1.25em;block-size:1.25em;min-height:0;margin:0;accent-color:#934618}
     .admin-review-identity{flex:1 1 12rem;min-width:0}
     :is(.enrollment-review-row,.admin-review-row) .admin-review-actions{margin-inline-start:auto}
     .enrollment-review-error{color:#8d2929}
@@ -7585,7 +7585,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
           window.LearningPortal?.invalidate();
         return data;
       }catch(error){
-        if(epoch===adminEpoch&&['getAdminDashboard','listCourseWindows','updateCourseWindow','unlinkParticipantDevice','adminLearningEnrollments','reviewLearningEnrollment','adminLearningCatalog','saveLearningContent','adminExamEditor','adminSaveExam','adminBeginLessonUpload','adminUploadLessonChunk','adminOpenLearner','adminParticipantAccounts','adminManageParticipant'].includes(action)&&Portal.isAuthError(error))showLogin(error.message);
+        if(epoch===adminEpoch&&['getAdminDashboard','listCourseWindows','updateCourseWindow','unlinkParticipantDevice','adminLearningEnrollments','reviewLearningEnrollment','adminLearningCatalog','saveLearningContent','adminExamEditor','adminSaveExam','adminBeginLessonUpload','adminUploadLessonChunk','adminOpenLearner','adminParticipantAccounts','adminManageParticipant','adminBulkApproveParticipants'].includes(action)&&Portal.isAuthError(error))showLogin(error.message);
         throw error;
       }
     }

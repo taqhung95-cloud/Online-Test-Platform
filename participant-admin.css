@@ -50,6 +50,13 @@
   justify-content: flex-end;
   gap: 8px;
 }
+.participant-bulk { margin-block-end: 8px; }
+.participant-bulk-errors {
+  margin-block: 4px 12px;
+  padding-inline-start: 24px;
+  color: #8d2929;
+  overflow-wrap: anywhere;
+}
 .participant-pages { margin-top: 12px; }
 .participant-admin [hidden] { display: none; }
 @media (max-width: 540px) {

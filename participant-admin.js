@@ -31,7 +31,12 @@
           <button type="submit" class="button">Lưu tài khoản</button>
         </div>
       </form>
+      <div class="enrollment-review-bulk participant-bulk" hidden>
+        <label><input type="checkbox" data-select-page>Chọn tất cả trên trang này</label>
+        <button type="button" class="button" data-approve-selected disabled>Duyệt đã chọn</button>
+      </div>
       <p class="admin-review-feedback" role="status"></p>
+      <ul class="participant-bulk-errors" hidden></ul>
       <ul class="participant-list"></ul>
       <nav class="participant-actions participant-pages" aria-label="Trang danh sách học viên" hidden>
         <button type="button" class="button secondary-button" data-prev>Trang trước</button>
@@ -47,12 +52,21 @@
   const pager = root.querySelector('.participant-pages');
   const create = root.querySelector('[data-create]');
   const reload = root.querySelector('[data-reload]');
+  const bulk = root.querySelector('.participant-bulk');
+  const selectPage = root.querySelector('[data-select-page]');
+  const approveSelected = root.querySelector('[data-approve-selected]');
+  const bulkErrors = root.querySelector('.participant-bulk-errors');
+  const selection = new Set();
+  const pendingRows = new Map();
+  const initialSearch = {status:'PENDING'};
   const savedStatus = {approve:'ACTIVE',reject:'REJECTED',block:'BLOCKED'};
   const previous = pager.querySelector('[data-prev]');
   const next = pager.querySelector('[data-next]');
   for (const [value,label] of Object.entries(labels)) filters.elements.status.add(new Option(label,value));
 
-  let request, revision = 0, page = 1, search = {}, selected, saving = false, loading = false, loaded = false;
+  filters.elements.status.value = initialSearch.status;
+  let request, revision = 0, page = 1, search = initialSearch, selected, saving = false, loading = false, loaded = false;
+  let bulkSupported = true;
   function closeEditor() {
     editor.hidden = true;
     editor.reset();
@@ -74,6 +88,12 @@
         || (loading && Boolean(field.closest('.participant-filters,.participant-pages')) && field !== create)
         || (field === create && !loaded);
     }
+    const count = selection.size;
+    bulk.hidden = !pendingRows.size;
+    selectPage.checked = count > 0 && count === pendingRows.size;
+    selectPage.indeterminate = count > 0 && count < pendingRows.size;
+    approveSelected.disabled = saving || !count;
+    approveSelected.textContent = count ? 'Duyệt đã chọn (' + count + ')' : 'Duyệt đã chọn';
   }
   function renderRow(row) {
     const item = document.createElement('li');
@@ -111,6 +131,22 @@
       controls.append(button);
     }
     if (!row.id) info.append('Cần cập nhật mã tài khoản để thao tác.');
+    if (row.id && row.status === 'PENDING') {
+      const choice = document.createElement('label');
+      choice.className = 'enrollment-review-choice';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.setAttribute('aria-label', 'Chọn ' + [row.name,row.email].filter(Boolean).join(' · '));
+      checkbox.checked = selection.has(row.id);
+      checkbox.onchange = () => {
+        if (checkbox.checked) selection.add(row.id);
+        else selection.delete(row.id);
+        syncControls();
+      };
+      choice.append(checkbox);
+      item.append(choice);
+      pendingRows.set(row.id,{row,item,checkbox});
+    }
     item.append(info,controls);
     return item;
   }
@@ -125,7 +161,9 @@
       loaded = true;
       search = query;
       page = data.page;
+      pendingRows.clear();
       list.replaceChildren(...data.accounts.map(renderRow));
+      for (const id of selection) if (!pendingRows.has(id)) selection.delete(id);
       pager.hidden = data.pages <= 1;
       previous.dataset.boundary = page === 1 ? 'true' : '';
       next.dataset.boundary = page >= data.pages ? 'true' : '';
@@ -161,9 +199,7 @@
       });
       if (current !== revision) return;
       if (item && savedStatus[operation]) {
-        const updated = {...row,status:savedStatus[operation]};
-        if (search.status && search.status !== updated.status) item.remove();
-        else item.replaceWith(renderRow(updated));
+        updateStatus(row,item,savedStatus[operation]);
       }
       closeEditor();
       saving = false;
@@ -179,12 +215,103 @@
       }
     }
   }
+  function updateStatus(row,item,status) {
+    if (row.status === status) return;
+    selection.delete(row.id);
+    pendingRows.delete(row.id);
+    if (search.status && search.status !== status) item.remove();
+    else item.replaceWith(renderRow({...row,status}));
+  }
+  function clearBatchFeedback() {
+    bulkErrors.replaceChildren();
+    bulkErrors.hidden = true;
+  }
+  async function approveOneAtATime(entries,current) {
+    const results = [];
+    for (const {row} of entries) {
+      if (current !== revision) break;
+      try {
+        await request('adminManageParticipant',{operation:'approve',accountId:row.id,expectedStatus:'PENDING'});
+        results.push({id:row.id,approved:true,status:'ACTIVE'});
+      } catch (error) {
+        if (current !== revision) break;
+        results.push({id:row.id,approved:false,message:error.uncertain ? 'Chưa xác nhận được kết quả. Kiểm tra trạng thái trước khi duyệt lại.' : error.message});
+        if (error.isTransportError) break;
+      }
+    }
+    return results;
+  }
+  async function approveBatch() {
+    if (saving || !selection.size) return;
+    const entries = Array.from(selection,id=>pendingRows.get(id)).filter(Boolean);
+    if (!entries.length) return;
+    const current = ++revision;
+    loading = false;
+    saving = true;
+    syncControls();
+    clearBatchFeedback();
+    feedback.textContent = 'Đang duyệt ' + entries.length + ' tài khoản…';
+    let notice;
+    try {
+      let results;
+      if (bulkSupported) {
+        try {
+          ({results} = await request('adminBulkApproveParticipants',{accountIds:entries.map(({row})=>row.id)}));
+        } catch (error) {
+          if (current !== revision || error.message !== 'Yêu cầu không hợp lệ.') throw error;
+          bulkSupported = false;
+        }
+      }
+      if (!bulkSupported) results = await approveOneAtATime(entries,current);
+      if (current !== revision) return;
+      const resultById = new Map(results.map(result=>[result.id,result]));
+      let approved = 0;
+      for (const {row,item,checkbox} of entries) {
+        const result = resultById.get(row.id);
+        if (result?.status) updateStatus(row,item,result.status);
+        if (result?.approved) {
+          approved++;
+          continue;
+        }
+        const message = result?.message || 'Chưa gửi yêu cầu duyệt.';
+        const errorItem = document.createElement('li');
+        errorItem.textContent = [row.name || row.email,message].join(' · ');
+        bulkErrors.append(errorItem);
+        selection.delete(row.id);
+        checkbox.checked = false;
+      }
+      bulkErrors.hidden = !bulkErrors.children.length;
+      notice = 'Đã duyệt ' + approved + '/' + entries.length + ' tài khoản.';
+    } catch (error) {
+      if (current !== revision) return;
+      notice = error.uncertain
+        ? 'Chưa nhận được xác nhận duyệt. Kiểm tra trạng thái trước khi thao tác lại.'
+        : error.message;
+    }
+    saving = false;
+    void refresh(notice);
+  }
+  selectPage.onchange = () => {
+    selection.clear();
+    for (const [id,{checkbox}] of pendingRows) {
+      checkbox.checked = selectPage.checked;
+      if (selectPage.checked) selection.add(id);
+    }
+    syncControls();
+  };
+  approveSelected.onclick = approveBatch;
+  function changePage(query,requestedPage) {
+    selection.clear();
+    for (const {checkbox} of pendingRows.values()) checkbox.checked = false;
+    clearBatchFeedback();
+    closeEditor();
+    void refresh('',query,requestedPage);
+  }
   filters.addEventListener('submit', event => {
     event.preventDefault();
     if (saving) return;
     const query = Object.fromEntries(new FormData(filters));
-    closeEditor();
-    void refresh('',query,1);
+    changePage(query,1);
   });
   editor.addEventListener('submit', event => {
     event.preventDefault();
@@ -194,8 +321,8 @@
   });
   create.addEventListener('click', () => openEditor(null));
   root.querySelector('[data-cancel]').addEventListener('click',closeEditor);
-  previous.addEventListener('click', () => { closeEditor(); void refresh('',search,page-1); });
-  next.addEventListener('click', () => { closeEditor(); void refresh('',search,page+1); });
+  previous.addEventListener('click', () => changePage(search,page-1));
+  next.addEventListener('click', () => changePage(search,page+1));
   reload.onclick = () => refresh();
   window.ParticipantAdmin = {
     open(adminRequest) {
@@ -205,9 +332,14 @@
     clear() {
       revision++;
       loaded = false;
-      search = {};
+      search = initialSearch;
+      selection.clear();
+      pendingRows.clear();
+      bulkSupported = true;
+      clearBatchFeedback();
       page = 1;
       filters.reset();
+      filters.elements.status.value = initialSearch.status;
       closeEditor();
       list.replaceChildren();
       pager.hidden = true;
