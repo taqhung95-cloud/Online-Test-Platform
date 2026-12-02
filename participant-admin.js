@@ -10,10 +10,11 @@
   };
   root.innerHTML = `
     <div class="participant-scroll">
-      <form class="participant-filters">
-        <label>Học viên<input type="search" name="query" placeholder="Họ tên, email hoặc công ty"></label>
-        <label>Trạng thái<select name="status"><option value="">Tất cả trạng thái</option></select></label>
+      <form class="admin-review-controls participant-filters">
+        <input type="search" name="query" aria-label="Lọc học viên theo họ tên, email hoặc công ty" placeholder="Họ tên, email hoặc công ty">
+        <select name="status" aria-label="Trạng thái"><option value="">Tất cả trạng thái</option></select>
         <button type="submit" class="button secondary-button">Lọc</button>
+        <button type="button" class="button secondary-button" data-reload>Tải lại</button>
         <button type="button" class="button" data-create>Tạo tài khoản</button>
       </form>
       <form class="participant-editor" hidden>
@@ -30,7 +31,7 @@
           <button type="submit" class="button">Lưu tài khoản</button>
         </div>
       </form>
-      <p class="participant-feedback" role="status"></p>
+      <p class="admin-review-feedback" role="status"></p>
       <ul class="participant-list"></ul>
       <nav class="participant-actions participant-pages" aria-label="Trang danh sách học viên" hidden>
         <button type="button" class="button secondary-button" data-prev>Trang trước</button>
@@ -41,15 +42,17 @@
 
   const filters = root.querySelector('.participant-filters');
   const editor = root.querySelector('.participant-editor');
-  const feedback = root.querySelector('.participant-feedback');
+  const feedback = root.querySelector('.admin-review-feedback');
   const list = root.querySelector('.participant-list');
   const pager = root.querySelector('.participant-pages');
   const create = root.querySelector('[data-create]');
+  const reload = root.querySelector('[data-reload]');
+  const savedStatus = {approve:'ACTIVE',reject:'REJECTED',block:'BLOCKED'};
   const previous = pager.querySelector('[data-prev]');
   const next = pager.querySelector('[data-next]');
   for (const [value,label] of Object.entries(labels)) filters.elements.status.add(new Option(label,value));
 
-  let request, revision = 0, page = 1, search = {}, selected, busy = false, loaded = false;
+  let request, revision = 0, page = 1, search = {}, selected, saving = false, loading = false, loaded = false;
   function closeEditor() {
     editor.hidden = true;
     editor.reset();
@@ -64,16 +67,19 @@
     editor.hidden = false;
     editor.elements.name.focus();
   }
-  function setBusy(value) {
-    busy = value;
-    root.setAttribute('aria-busy', String(value));
+  function syncControls() {
+    list.setAttribute('aria-busy', String(loading));
     for (const field of root.querySelectorAll('button, input, select, textarea')) {
-      field.disabled = value || Boolean(field.dataset.boundary) || (field === create && !loaded);
+      field.disabled = saving || Boolean(field.dataset.boundary)
+        || (loading && Boolean(field.closest('.participant-filters,.participant-pages')) && field !== create)
+        || (field === create && !loaded);
     }
   }
   function renderRow(row) {
     const item = document.createElement('li');
+    item.className = 'learning-row enrollment-review-row admin-review-row';
     const info = document.createElement('div');
+    info.className = 'admin-review-identity';
     const name = document.createElement('strong');
     name.textContent = row.name || row.email;
     const details = document.createElement('p');
@@ -88,7 +94,7 @@
     info.append(name,details);
     if (dates.textContent) info.append(dates);
     const controls = document.createElement('div');
-    controls.className = 'participant-actions';
+    controls.className = 'admin-review-actions';
     let available = ['edit'];
     if (row.status === 'ACTIVE') available.push('reset', ...(row.linked ? ['unlink'] : []), 'block');
     else if (row.status === 'PENDING') available = ['approve','reject','edit'];
@@ -100,7 +106,7 @@
       button.textContent = operation === 'approve' && row.status !== 'PENDING' ? 'Mở lại' : actions[operation];
       button.addEventListener('click', () => {
         if (operation === 'edit') openEditor(row);
-        else if (!checks[operation] || window.confirm(checks[operation])) void save(operation,row);
+        else if (!checks[operation] || window.confirm(checks[operation])) void save(operation,row,{},item);
       });
       controls.append(button);
     }
@@ -108,14 +114,16 @@
     item.append(info,controls);
     return item;
   }
-  async function refresh(notice = '') {
+  async function refresh(notice = '', query = search, requestedPage = page) {
     const current = ++revision;
-    setBusy(true);
-    feedback.textContent = notice || 'Đang tải danh sách học viên…';
+    loading = true;
+    syncControls();
+    feedback.textContent = [notice, 'Đang tải danh sách học viên…'].filter(Boolean).join(' ');
     try {
-      const data = await request('adminParticipantAccounts',{...search,page});
+      const data = await request('adminParticipantAccounts',{...query,page:requestedPage});
       if (current !== revision) return;
       loaded = true;
+      search = query;
       page = data.page;
       list.replaceChildren(...data.accounts.map(renderRow));
       pager.hidden = data.pages <= 1;
@@ -123,41 +131,60 @@
       next.dataset.boundary = page >= data.pages ? 'true' : '';
       pager.querySelector('span').textContent = page + ' / ' + data.pages;
       feedback.textContent = [notice, data.total ? data.total + ' tài khoản' : 'Không tìm thấy tài khoản.'].filter(Boolean).join(' ');
+      reload.onclick = () => refresh();
     } catch (error) {
       if (current !== revision) return;
-      loaded = false;
-      list.replaceChildren();
-      pager.hidden = true;
-      feedback.textContent = /Yêu cầu không hợp lệ|Không hỗ trợ/i.test(error.message)
-        ? 'Cần cập nhật Apps Script V2.9 để quản lý học viên.' : error.message;
+      const message = /Yêu cầu không hợp lệ|Không hỗ trợ/i.test(error.message)
+        ? 'Cần cập nhật Apps Script V2.9 để quản lý học viên.'
+        : error.isTransportError
+          ? 'Chưa tải được danh sách mới. Bấm Tải lại để thử lại.'
+          : error.message;
+      feedback.textContent = [notice, message].filter(Boolean).join(' ');
+      reload.onclick = () => refresh(notice,query,requestedPage);
     } finally {
-      if (current === revision) setBusy(false);
+      if (current === revision) {
+        loading = false;
+        syncControls();
+      }
     }
   }
-  async function save(operation,row,fields = {}) {
-    if (busy) return;
+  async function save(operation,row,fields = {},item) {
+    if (saving) return;
     const current = ++revision;
-    setBusy(true);
+    loading = false;
+    saving = true;
+    syncControls();
     feedback.textContent = 'Đang lưu…';
     try {
       const result = await request('adminManageParticipant',{
         operation, accountId:row?.id, expectedStatus:row?.status, expectedResetAt:row?.resetAt, ...fields
       });
       if (current !== revision) return;
+      if (item && savedStatus[operation]) {
+        const updated = {...row,status:savedStatus[operation]};
+        if (search.status && search.status !== updated.status) item.remove();
+        else item.replaceWith(renderRow(updated));
+      }
       closeEditor();
-      await refresh(result.message);
+      saving = false;
+      void refresh(result.message);
     } catch (error) {
-      if (current === revision) feedback.textContent = error.message;
-    } finally {
-      if (current === revision) setBusy(false);
+      if (current !== revision) return;
+      saving = false;
+      if (error.uncertain) {
+        void refresh('Chưa nhận được xác nhận lưu. Kiểm tra trạng thái trước khi thao tác lại.');
+      } else {
+        feedback.textContent = error.message;
+        syncControls();
+      }
     }
   }
   filters.addEventListener('submit', event => {
     event.preventDefault();
-    search = Object.fromEntries(new FormData(filters));
-    page = 1;
+    if (saving) return;
+    const query = Object.fromEntries(new FormData(filters));
     closeEditor();
-    void refresh();
+    void refresh('',query,1);
   });
   editor.addEventListener('submit', event => {
     event.preventDefault();
@@ -167,12 +194,13 @@
   });
   create.addEventListener('click', () => openEditor(null));
   root.querySelector('[data-cancel]').addEventListener('click',closeEditor);
-  previous.addEventListener('click', () => { page--; closeEditor(); void refresh(); });
-  next.addEventListener('click', () => { page++; closeEditor(); void refresh(); });
+  previous.addEventListener('click', () => { closeEditor(); void refresh('',search,page-1); });
+  next.addEventListener('click', () => { closeEditor(); void refresh('',search,page+1); });
+  reload.onclick = () => refresh();
   window.ParticipantAdmin = {
     open(adminRequest) {
       request = adminRequest;
-      if (!busy) void refresh();
+      if (!saving && !loading) void refresh();
     },
     clear() {
       revision++;
@@ -184,7 +212,10 @@
       list.replaceChildren();
       pager.hidden = true;
       feedback.textContent = '';
-      setBusy(false);
+      loading = false;
+      saving = false;
+      reload.onclick = () => refresh();
+      syncControls();
     }
   };
 })();

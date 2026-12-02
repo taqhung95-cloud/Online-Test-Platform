@@ -85,7 +85,7 @@ window.Portal = (() => {
   const isLogin=(action,payload)=>action==='loginParticipant'||action==='loginAdmin'&&payload.portalLogin===true;
   function retryableRequest(action,payload){
     return isLogin(action,payload)||action==='startAttempt'&&!!payload.startRequestId||
-      ['resumeAttempt','listCourses','learningHome','getLearningPlayback','completeLearningLesson','requestLearningEnrollment','getLatestResult','getAttemptResult','submitAttempt','saveAttemptProgress'].includes(action);
+      ['adminParticipantAccounts','resumeAttempt','listCourses','learningHome','getLearningPlayback','completeLearningLesson','requestLearningEnrollment','getLatestResult','getAttemptResult','submitAttempt','saveAttemptProgress'].includes(action);
   }
   async function request(endpoint,action,payload={},onReceipt){
     const stable=JSON.parse(JSON.stringify({...payload,sessionToken:payload.sessionToken||token}));
@@ -93,10 +93,11 @@ window.Portal = (() => {
     const login=isLogin(action,stable);
     if(login)stable.loginRequestId=crypto.randomUUID();
     const canRetry=retryableRequest(action,stable);
-    const tries=canRetry?7:action==='getAdminDashboard'?2:1;
-    const deadline=canRetry?Date.now()+105000:Infinity;
+    const participantList=action==='adminParticipantAccounts';
+    const tries=participantList?2:canRetry?7:action==='getAdminDashboard'?2:1;
+    const deadline=canRetry?Date.now()+(participantList?20000:105000):Infinity;
     const timeout=action==='adminUploadLessonChunk'&&stable.data?90000:
-      ['adminBeginLessonUpload','adminUploadLessonChunk'].includes(action)?60000:35000;
+      ['adminBeginLessonUpload','adminUploadLessonChunk'].includes(action)?60000:participantList?9500:35000;
     if(login||action==='startAttempt'||action==='learningHome'){
       await pause(Math.random()*(login?2600:action==='startAttempt'?2200:900));
     }

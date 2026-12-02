@@ -52,9 +52,9 @@
       list.replaceChildren();
       for (const row of rows) {
         const item = document.createElement('li');
-        item.className = 'learning-row enrollment-review-row';
+        item.className = 'learning-row enrollment-review-row admin-review-row';
         const identity = document.createElement('div');
-        identity.className = 'enrollment-review-identity';
+        identity.className = 'admin-review-identity';
         const choice = document.createElement('label');
         choice.className = 'enrollment-review-choice';
         choice.hidden = !row.canApprove;
@@ -75,7 +75,7 @@
           identity.append(date);
         }
         const actions = document.createElement('div');
-        actions.className = 'enrollment-review-actions';
+        actions.className = 'admin-review-actions';
         for (const [decision,label] of [['APPROVED','Duyệt'],['REJECTED','Từ chối']]) {
           const button = document.createElement('button');
           button.type = 'button';

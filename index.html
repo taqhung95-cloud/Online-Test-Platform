@@ -9,21 +9,21 @@
   <link rel="preload" href="v5-assets/deb3edc82cb2.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="mobile.css?v=20261130-lesson-scroll">
   <link rel="stylesheet" href="scrollbars.css?v=20261130">
-  <script src="platform.js?v=20261202-session-recovery"></script>
+  <script src="platform.js?v=20261202-participant-read"></script>
   <script src="admin-authoring.js?v=9"></script>
-  <script src="enrollment-review.js?v=20261123-filter"></script>
-  <link rel="stylesheet" href="participant-admin.css?v=20261202">
-  <script defer src="participant-admin.js?v=20261202"></script>
+  <script src="enrollment-review.js?v=20261202-shared-style"></script>
+  <link rel="stylesheet" href="participant-admin.css?v=20261202-review-refresh">
+  <script defer src="participant-admin.js?v=20261202-review-refresh"></script>
   <style>
     .enrollment-review-list{list-style:none;margin:0;padding:0}
-    .enrollment-review-row{flex-wrap:wrap;overflow-wrap:anywhere}
-    .enrollment-review-row p,.enrollment-review-row time{margin:4px 0}
-    .enrollment-review-row small{display:block}
-    .enrollment-review-actions{display:flex;flex-wrap:wrap;gap:8px}
-    .enrollment-review-controls,.enrollment-review-bulk{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
-    .enrollment-review-controls{margin-block-end:8px}
+    :is(.enrollment-review-row,.admin-review-row){flex-wrap:wrap;overflow-wrap:anywhere}
+    :is(.enrollment-review-row,.admin-review-row) p,:is(.enrollment-review-row,.admin-review-row) time{margin:4px 0}
+    :is(.enrollment-review-row,.admin-review-row) small{display:block}
+    .admin-review-actions{display:flex;flex-wrap:wrap;gap:8px}
+    .admin-review-controls,.enrollment-review-bulk{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+    .admin-review-controls{margin-block-end:8px}
     .enrollment-review-count{margin:0;font-weight:600}
-    .enrollment-review-controls input[type=search]{
+    .admin-review-controls input[type=search]{
       flex:1 1 15rem;
       min-inline-size:min(100%,15rem);
       min-block-size:44px;
@@ -34,15 +34,15 @@
       border:1px solid var(--sg-line,#a6b9c9);
       border-radius:var(--sg-control-radius,8px);
     }
-    .enrollment-review-controls button{min-block-size:44px;margin:0}
-    .enrollment-review-feedback{margin:0}
-    .enrollment-review-feedback:not(:empty){margin-block-end:8px}
-    .enrollment-review-row[hidden],.enrollment-review-bulk[hidden],.enrollment-review-choice[hidden]{display:none}
+    .admin-review-controls button{min-block-size:44px;margin:0}
+    .admin-review-feedback{margin:0}
+    .admin-review-feedback:not(:empty){margin-block-end:8px}
+    :is(.enrollment-review-row,.admin-review-row)[hidden],.enrollment-review-bulk[hidden],.enrollment-review-choice[hidden]{display:none}
     .enrollment-review-choice,.enrollment-review-bulk label{display:inline-flex;align-items:center;gap:8px;min-block-size:44px;cursor:pointer}
     .enrollment-review-choice{justify-content:center;min-inline-size:44px}
     #enrollmentReview input[type=checkbox]{inline-size:1.25em;block-size:1.25em;min-height:0;margin:0;accent-color:#934618}
-    .enrollment-review-identity{flex:1 1 12rem;min-width:0}
-    .enrollment-review-row .enrollment-review-actions{margin-inline-start:auto}
+    .admin-review-identity{flex:1 1 12rem;min-width:0}
+    :is(.enrollment-review-row,.admin-review-row) .admin-review-actions{margin-inline-start:auto}
     .enrollment-review-error{color:#8d2929}
   </style>
 </head>
@@ -4268,7 +4268,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
       </details>
       <section id="participantAdmin" class="panel participant-admin" data-admin-section="participants" aria-labelledby="v2AdminTitle" hidden></section>
       <section id="enrollmentReview" class="panel" data-admin-section="enrollments" aria-labelledby="v2AdminTitle" hidden>
-        <div class="enrollment-review-controls">
+        <div class="admin-review-controls">
           <p class="enrollment-review-count" data-enrollment-count role="status"></p>
           <input type="search" data-enrollment-filter aria-label="Lọc theo công ty, tên hoặc email" placeholder="Công ty, tên hoặc email">
           <div class="enrollment-review-bulk" data-enrollment-bulk hidden>
@@ -4277,7 +4277,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
           </div>
           <button type="button" class="button secondary-button" data-refresh-enrollments>Tải lại</button>
         </div>
-        <p class="enrollment-review-feedback" data-enrollment-feedback role="status"></p>
+        <p class="admin-review-feedback" data-enrollment-feedback role="status"></p>
         <ul class="enrollment-review-list" data-enrollment-requests></ul>
       </section>
       <div data-admin-section="reports">
