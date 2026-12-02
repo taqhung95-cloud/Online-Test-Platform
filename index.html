@@ -12,6 +12,8 @@
   <script src="platform.js?v=20261122-enrollments"></script>
   <script src="admin-authoring.js?v=9"></script>
   <script src="enrollment-review.js?v=20261123-filter"></script>
+  <link rel="stylesheet" href="participant-admin.css?v=20261202">
+  <script defer src="participant-admin.js?v=20261202"></script>
   <style>
     .enrollment-review-list{list-style:none;margin:0;padding:0}
     .enrollment-review-row{flex-wrap:wrap;overflow-wrap:anywhere}
@@ -4254,6 +4256,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
           <div class="learning-content"></div>
         </div>
       </details>
+      <section id="participantAdmin" class="panel participant-admin" data-admin-section="participants" aria-labelledby="v2AdminTitle" hidden></section>
       <section id="enrollmentReview" class="panel" data-admin-section="enrollments" aria-labelledby="v2AdminTitle" hidden>
         <div class="enrollment-review-controls">
           <p class="enrollment-review-count" data-enrollment-count role="status"></p>
@@ -6455,7 +6458,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
    ['overview','Tổng quan','progress'],['courses','Khóa học','course'],
    ['exams','Bài kiểm tra','exam'],['awards','Kết quả & Thành tích','medal'],['profile','Hồ sơ','profile'],
    ['reports','Báo cáo đào tạo','reports',true],['learning','Khóa học và video','courseEditor',true],
-   ['enrollments','Duyệt khóa học','course',true],['exams','Lịch kiểm tra','calendar',true]
+   ['enrollments','Duyệt khóa học','course',true],['participants','Quản lý học viên','profile',true],['exams','Lịch kiểm tra','calendar',true]
  ];
  for(const [id,label,icon,requiresAdmin] of items){
    const button=document.createElement('button');
@@ -7562,7 +7565,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
           window.LearningPortal?.invalidate();
         return data;
       }catch(error){
-        if(epoch===adminEpoch&&['getAdminDashboard','listCourseWindows','updateCourseWindow','unlinkParticipantDevice','adminLearningEnrollments','reviewLearningEnrollment','adminLearningCatalog','saveLearningContent','adminExamEditor','adminSaveExam','adminBeginLessonUpload','adminUploadLessonChunk','adminOpenLearner'].includes(action)&&Portal.isAuthError(error))showLogin(error.message);
+        if(epoch===adminEpoch&&['getAdminDashboard','listCourseWindows','updateCourseWindow','unlinkParticipantDevice','adminLearningEnrollments','reviewLearningEnrollment','adminLearningCatalog','saveLearningContent','adminExamEditor','adminSaveExam','adminBeginLessonUpload','adminUploadLessonChunk','adminOpenLearner','adminParticipantAccounts','adminManageParticipant'].includes(action)&&Portal.isAuthError(error))showLogin(error.message);
         throw error;
       }
     }
@@ -7600,6 +7603,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
     }
 
     function showLogin(message) {
+      window.ParticipantAdmin?.clear();
       enrollmentReview.clear();
       const wasSelected = adminSelected;
       adminSelected = false;
@@ -8150,6 +8154,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
     selectAdminFeature(button);
     showAdminPanel();
     if(button.dataset.adminPage==='enrollments')window.refreshLearningEnrollments();
+    if(button.dataset.adminPage==='participants')window.ParticipantAdmin.open((action, values) => requestAdmin(action,{...values,adminToken}));
     const title=document.getElementById('v2AdminTitle');
     title.tabIndex=-1;
     title.focus({preventScroll:true});
