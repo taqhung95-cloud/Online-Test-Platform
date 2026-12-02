@@ -9,7 +9,7 @@
   <link rel="preload" href="v5-assets/deb3edc82cb2.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="mobile.css?v=20261130-lesson-scroll">
   <link rel="stylesheet" href="scrollbars.css?v=20261130">
-  <script src="platform.js?v=20261122-enrollments"></script>
+  <script src="platform.js?v=20261202-session-recovery"></script>
   <script src="admin-authoring.js?v=9"></script>
   <script src="enrollment-review.js?v=20261123-filter"></script>
   <link rel="stylesheet" href="participant-admin.css?v=20261202">
@@ -4038,7 +4038,14 @@ main#main-content:has(> #loginView:not([hidden]) #loginContent:not([hidden])) > 
   padding: 24px;
   pointer-events: none;
 }
-#bootRetry { pointer-events: auto; }
+.portal-recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.portal-recovery-actions button { pointer-events: auto; }
+#bootView[aria-busy="true"] .portal-recovery-actions { display: none; }
 #bootView[hidden],
 #bootView[aria-busy="true"] #bootMessage,
 #bootView[aria-busy="false"] .portal-load-track { display: none; }
@@ -4103,7 +4110,10 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
     <section id="bootView" aria-busy="true">
       <div class="portal-load-track"><progress aria-label="Đang tải"></progress></div>
       <p id="bootMessage" role="status"></p>
-      <button id="bootRetry" class="button" type="button" hidden>Thử lại kết nối</button>
+      <div class="portal-recovery-actions">
+        <button id="bootRetry" class="button" type="button" hidden>Thử lại kết nối</button>
+        <button id="bootLogin" class="button secondary-button" type="button" hidden>Về trang đăng nhập</button>
+      </div>
     </section>
     <section id="loginView" class="panel login-panel" hidden>
       <div id="loginContent">
@@ -5860,6 +5870,14 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
       );
     });
 
+    function showLoginAfterConnectionError(){
+      showLoginForm();
+      setLoginLoading(false);
+      loginMessage.textContent=localStorage.getItem(ACTIVE_SESSION_KEY)
+        ? 'Bài làm vẫn được lưu trên trình duyệt. Đăng nhập lại để xác nhận kết quả.'
+        : 'Chưa khôi phục được phiên trước. Bạn có thể đăng nhập lại.';
+    }
+
     let initializing=false;
     async function initialize(){
       if(initializing)return;
@@ -5875,7 +5893,8 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
       }catch(error){
         if(epoch!==state.authEpoch)return;
         if(Portal.isAuthError(error))handleParticipantAuthLoss(error);
-        else Portal.recovery(error.message||'Chưa thể kết nối máy chủ. Phiên và bài làm vẫn được giữ.',initialize);
+        else Portal.recovery(error.message||'Chưa thể kết nối máy chủ. Phiên và bài làm vẫn được giữ.',
+          initialize, error.isTransportError ? showLoginAfterConnectionError : null);
       }finally{initializing=false;setLoginLoading(false);}
     }
     window.addEventListener('pageshow',event=>{if(event.persisted&&!window.portalAdmin?.isShowing()){if(state.active)saveSession();resetExamState(false);initialize();}});
@@ -5933,11 +5952,12 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
       return true;
     };
     document.addEventListener('DOMContentLoaded', async () => {
-      if (Portal.session() && localStorage.getItem(ACTIVE_SESSION_KEY)) {
+      const restoreSavedAttempt = Portal.session() && localStorage.getItem(ACTIVE_SESSION_KEY);
+      if (restoreSavedAttempt) {
         await initialize();
         if (state.active) { window.portalAdmin.restore(false); return; }
       }
-      if (!await window.portalAdmin.restore()) initialize();
+      if (!await window.portalAdmin.restore() && !restoreSavedAttempt) initialize();
     }, {once:true});
 </script>
   <section id="learningCertificate" aria-label="Chứng nhận"></section>
@@ -7640,7 +7660,8 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
         if(show)await authenticateParticipant('',false,'overview',data);
         if(epoch===adminEpoch)enableAuthoring(data.authoringReady);
       }catch(error){
-        if(show&&epoch===adminEpoch)Portal.recovery(error.message,()=>openAdmin(token));
+        if(show&&epoch===adminEpoch)Portal.recovery(error.message,()=>openAdmin(token),
+          error.isTransportError && !adminVerified ? showLoginAfterConnectionError : null);
       }
       return true;
     }

@@ -24,11 +24,19 @@ window.Portal = (() => {
   function session(value,remember=false){if(value!==undefined){revision++;token=value||'';localStorage.removeItem(sessionKey);if(token){sessionStorage.setItem(sessionKey,token);if(remember)localStorage.setItem(sessionKey,token);}else{sessionStorage.removeItem(sessionKey);localStorage.setItem(logoutKey,crypto.randomUUID());}}return token;}
   function showView(id){for(const name of ['bootView','loginView','courseView','examView','resultView','dashboardView']){const el=document.getElementById(name);if(el)el.hidden=name!==id;}}
   function loading(message='Đang kiểm tra phiên đăng nhập…'){
-    showView('bootView');const label=document.getElementById('bootMessage'),retry=document.getElementById('bootRetry');
+    showView('bootView');const label=document.getElementById('bootMessage'),retry=document.getElementById('bootRetry'),login=document.getElementById('bootLogin');
+    if(login){login.hidden=true;login.onclick=null;}
     document.getElementById('bootView')?.setAttribute('aria-busy','true');
     if(label)label.textContent=message;if(retry)retry.hidden=true;
   }
-  function recovery(message,retryAction){loading(message);document.getElementById('bootView')?.setAttribute('aria-busy','false');const retry=document.getElementById('bootRetry');if(retry){retry.hidden=false;retry.onclick=retryAction;}}
+  function recovery(message,retryAction,loginAction){
+    loading(message);
+    document.getElementById('bootView')?.setAttribute('aria-busy','false');
+    const retry=document.getElementById('bootRetry');
+    if(retry){retry.hidden=false;retry.onclick=retryAction;}
+    const login=document.getElementById('bootLogin');
+    if(login){login.hidden=!loginAction;login.onclick=loginAction||null;}
+  }
   function isAuthError(error){return !error?.isTransportError && (/^(AUTH_EXPIRED|AUTH_REVOKED)$/.test(error?.code||'')||/Phiên (đăng nhập|quản trị) (đã hết hạn|không hợp lệ)|Tài khoản (đã bị khóa|bị khóa hoặc phiên)|Quyền quản trị đã bị thu hồi|^Vui lòng đăng nhập lại[.!]?$/.test(error?.message||''));}
   function once(endpoint,action,payload,timeoutMs=35000){
     return new Promise((resolve,reject)=>{
