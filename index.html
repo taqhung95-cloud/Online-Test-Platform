@@ -9,7 +9,7 @@
   <link rel="preload" href="v5-assets/deb3edc82cb2.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="mobile.css?v=20261130-lesson-scroll">
   <link rel="stylesheet" href="scrollbars.css?v=20261130">
-  <script src="platform.js?v=20261202-participant-read"></script>
+  <script src="platform.js?v=20261202-direct-https"></script>
   <script src="admin-authoring.js?v=9"></script>
   <script src="enrollment-review.js?v=20261202-shared-style"></script>
   <link rel="stylesheet" href="participant-admin.css?v=20261202-bulk-approval">
@@ -6290,6 +6290,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
         button.setAttribute('aria-busy', 'true');
         button.setAttribute('aria-label', 'Đang gửi yêu cầu');
         let alreadyApproved = false;
+        let verifyEnrollment = false;
         try {
           const result = await request('requestLearningEnrollment', {learningId});
           if (epoch !== state.authEpoch) return;
@@ -6302,12 +6303,13 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
             course.enrollmentStatus = alreadyApproved ? 'PENDING' : result.status;
           }
         } catch (error) {
+          verifyEnrollment = error.uncertain === true;
           if (epoch === state.authEpoch) enrollmentErrors.set(learningId, error.message || 'Gửi yêu cầu chưa thành công. Vui lòng thử lại.');
         } finally {
           if (epoch === state.authEpoch) {
             enrollmentWrites.delete(learningId);
             updateCourseLibrary?.(courseLibraryEntries());
-            if (alreadyApproved) void refreshEnrollments();
+            if (alreadyApproved || verifyEnrollment) void refreshEnrollments();
             else scheduleEnrollmentRefresh();
           }
         }
