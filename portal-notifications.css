@@ -1,23 +1,35 @@
 .portal-notice-trigger {
-  position: relative;
+  position: fixed;
+  z-index: 70;
+  right: max(14px,env(safe-area-inset-right,0px));
+  bottom: calc(18px + env(safe-area-inset-bottom,0px));
   display: inline-grid;
-  flex: 0 0 44px;
   place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: 48px;
+  block-size: 48px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--portal-ink,#172936);
-  cursor: pointer;
+  border: 1px solid #a6c2d2;
+  border-radius: 50%;
+  background: #ecf6fc;
+  color: #29485d;
+  box-shadow: 0 4px 12px #263f5126;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
 }
 .portal-notice-trigger:is(:hover,[aria-expanded=true]) {
-  border-color: #e3c4ab;
+  border-color: #d9ad8c;
   background: #fff0e4;
   color: #833b13;
 }
-.portal-notice-trigger svg { width: 22px; height: 22px; }
+.portal-notice-trigger[data-dragging] { cursor: grabbing; }
+.portal-notice-trigger svg {
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  transform-origin: 50% 20%;
+}
 .portal-notice-trigger b {
   display: grid;
   position: absolute;
@@ -31,57 +43,58 @@
   background: #914418;
   font-size: .68rem;
   line-height: 1;
+  pointer-events: none;
 }
-body.v5 .v5-sidehead:has(>.portal-notice-trigger:not([hidden])) > .v4-toggle {
-  flex: 1 1 auto;
-  min-inline-size: 0;
+@media (prefers-reduced-motion: no-preference) {
+  .portal-notice-trigger:not([aria-expanded=true],[data-dragging]):has(b:not([hidden])) svg {
+    animation: portal-notice-nudge 650ms ease-in-out 2;
+  }
+  @keyframes portal-notice-nudge {
+    0%, 70%, 100% { transform: rotate(0); }
+    18% { transform: rotate(12deg); }
+    42% { transform: rotate(-12deg); }
+  }
 }
-body.v5 .v5-sidehead > .v4-toggle > .v4-logo { max-inline-size: 100%; }
-body.v5.v4-collapsed .v4-shell .v5-sidehead:has(>.portal-notice-trigger:not([hidden])) {
-  flex-direction: column;
-  gap: 4px;
-}
-.v4-mobile .portal-notice-trigger { margin-inline: auto 6px; }
-.v4-drawer .portal-notice-trigger,
-body:has(#examView:not([hidden])) .portal-notice-trigger,
-.portal-notice-trigger[hidden], .portal-notice-trigger b[hidden], .portal-notices[hidden] { display: none; }
+body:has(:is(#examView,#loginView,#bootView):not([hidden])) .portal-notice-trigger,
+.portal-notice-trigger[hidden], .portal-notice-trigger b[hidden],
+.portal-notices[hidden], .portal-notice-reset[hidden] { display: none; }
 .portal-notices {
   position: fixed;
   z-index: 80;
   inset: auto;
   box-sizing: border-box;
   margin: 0;
-  padding: 12px;
+  padding: 8px 10px;
   overflow: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--sg-line,#c5d4df);
-  border-radius: 14px;
+  border-radius: 12px;
   background: #f5f9fc;
   color: #172936;
   box-shadow: 0 12px 28px #263f5129;
 }
-.portal-notices header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.portal-notices header h2 { margin: 0; font-size: 1rem; }
+.portal-notices header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#portalNotifications header h2 { margin: 0; font-size: .9375rem; font-weight: 600; line-height: 1.35; }
 .portal-notice-refresh {
-  min-block-size: 44px;
+  min-block-size: 34px;
   padding-inline: 8px;
   border: 0;
   background: transparent;
   color: #833b13;
   font: inherit;
-  font-size: .85rem;
+  font-size: .8125rem;
   cursor: pointer;
 }
 .portal-notice-refresh:disabled { opacity: .65; cursor: wait; }
-.portal-notices > p { margin: 4px 0 8px; font-size: .85rem; }
+#portalNotifications > p { margin: 2px 0 4px; font-size: .875rem; line-height: 1.4; }
 .portal-notices > p:empty { display: none; }
-.portal-notices ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.portal-notices ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .portal-notices li button {
   display: grid;
   gap: 3px;
   width: 100%;
   min-height: 44px;
-  padding: 9px 10px;
+  padding: 6px 8px;
   text-align: start;
   overflow-wrap: anywhere;
   background: #fff;
@@ -90,7 +103,24 @@ body:has(#examView:not([hidden])) .portal-notice-trigger,
   color: inherit;
   font: inherit;
   font-size: .875rem;
+  line-height: 1.4;
   cursor: pointer;
 }
 .portal-notices li button:hover { background: #fff3e6; }
 .portal-notices li span { color: #455769; font-size: .8125rem; }
+@media (pointer: coarse) {
+  .portal-notice-refresh { min-block-size: 44px; }
+}
+
+.portal-notice-reset {
+  display: block;
+  min-block-size: 32px;
+  margin: 4px 0 0 auto;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: #833b13;
+  font: inherit;
+  font-size: .8125rem;
+  cursor: pointer;
+}

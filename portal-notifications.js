@@ -7,8 +7,8 @@ window.PortalNotifications = (() => {
   const pollMs = 120000;
   let identity = '', role = '', epoch = 0, lastCheck = 0, pending, openTarget, learnerLoader;
   let adminLoader, courses = [], counts = {}, seen = new Set(), checked = false, accountApproved = false;
-  let panel, list, message, refreshButton, renderedEntries, invoker, nativePopover;
-  const triggers = [];
+  let panel, list, message, refreshButton, renderedEntries, trigger, resetButton, nativePopover;
+  let drag, suppressClick = false, customPosition = false;
 
   const readKey = () => 'sungrow_review_notices_v1:' + identity;
   const registrationKey = email => 'sungrow_account_requested_v1:' + email.toLowerCase();
@@ -32,13 +32,11 @@ window.PortalNotifications = (() => {
   function render() {
     if (!panel) return;
     const count = countNotices();
-    for (const trigger of triggers) {
-      trigger.hidden = !identity;
-      trigger.setAttribute('aria-label',count ? 'Thông báo, ' + count + (role === 'admin' ? ' yêu cầu chờ duyệt' : ' kết quả chưa đọc') : 'Thông báo');
-      const badge = trigger.querySelector('b');
-      badge.hidden = !count;
-      badge.textContent = count > 99 ? '99+' : String(count);
-    }
+    trigger.hidden = !identity;
+    trigger.setAttribute('aria-label',count ? 'Thông báo, ' + count + (role === 'admin' ? ' yêu cầu chờ duyệt' : ' kết quả chưa đọc') : 'Thông báo');
+    const badge = trigger.querySelector('b');
+    badge.hidden = !count;
+    badge.textContent = count > 99 ? '99+' : String(count);
     if (!isOpen()) return;
     const entries = role === 'admin'
       ? queues.filter(queue=>counts[queue.key]>0).map(queue=>({
@@ -68,6 +66,7 @@ window.PortalNotifications = (() => {
       if (focused) panel.querySelector('h2').focus({preventScroll:true});
     }
     refreshButton.disabled = Boolean(pending);
+    resetButton.hidden = !customPosition;
   }
   function setMessage(text = '') {
     message.textContent = text || (checked && !list.children.length ? 'Bạn chưa có thông báo.' : '');
@@ -143,28 +142,64 @@ window.PortalNotifications = (() => {
     lastCheck = 0;
     if (isOpen()) closePanel();
     render();
+    if (identity) restorePosition();
     if (identity && role === 'admin') void refresh();
   }
   function isOpen() {
     return Boolean(panel && (nativePopover ? panel.matches(':popover-open') : !panel.hidden));
   }
+  const edge = 12;
+  const positionKey = () => 'sungrow_notice_position_v1:' + (window.innerWidth <= 720 ? 'mobile' : 'desktop');
+  const clamp = (value,min,max) => Math.max(min,Math.min(value,max));
+  function bounds() {
+    return {
+      right:Math.max(edge,document.documentElement.clientWidth-(trigger.offsetWidth||48)-edge),
+      bottom:Math.max(edge,window.innerHeight-(trigger.offsetHeight||48)-edge)
+    };
+  }
+  function moveTrigger(x,y) {
+    const {right,bottom} = bounds();
+    trigger.style.left = clamp(x,edge,right) + 'px';
+    trigger.style.top = clamp(y,edge,bottom) + 'px';
+    trigger.style.right = 'auto';
+    trigger.style.bottom = 'auto';
+    customPosition = true;
+  }
+  function savePosition() {
+    const {right,bottom} = bounds();
+    const rect = trigger.getBoundingClientRect();
+    const position = {x:(rect.left-edge)/Math.max(1,right-edge),y:(rect.top-edge)/Math.max(1,bottom-edge)};
+    try { localStorage.setItem(positionKey(),JSON.stringify(position)); } catch { /* Storage can be disabled. */ }
+  }
+  function restorePosition() {
+    for (const property of ['left','top','right','bottom']) trigger.style.removeProperty(property);
+    customPosition = false;
+    let position;
+    try { position = JSON.parse(localStorage.getItem(positionKey())||'null'); } catch { return; }
+    if (!Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return;
+    const {right,bottom} = bounds();
+    moveTrigger(edge+position.x*(right-edge),edge+position.y*(bottom-edge));
+  }
   function positionPanel() {
-    if (!invoker?.getClientRects().length) {
+    if (!trigger?.getClientRects().length) {
       if (isOpen()) closePanel();
       return;
     }
-    const anchor = invoker.getBoundingClientRect();
-    const edge = 12;
-    const width = Math.min(360,document.documentElement.clientWidth - edge * 2);
-    const top = anchor.bottom + 8;
+    const anchor = trigger.getBoundingClientRect();
+    const width = Math.min(312,document.documentElement.clientWidth-edge*2);
+    const gap = 8;
+    const below = window.innerHeight-anchor.bottom-gap-edge;
+    const above = anchor.top-gap-edge;
+    const opensAbove = below < 320 && above > below;
     panel.style.width = width + 'px';
-    panel.style.left = Math.max(edge,Math.min(anchor.right,document.documentElement.clientWidth-edge)-width) + 'px';
-    panel.style.top = top + 'px';
-    panel.style.maxHeight = Math.max(0,Math.min(420,window.innerHeight-top-edge)) + 'px';
+    panel.style.left = clamp(anchor.right-width,edge,document.documentElement.clientWidth-edge-width) + 'px';
+    panel.style.top = opensAbove ? 'auto' : anchor.bottom+gap+'px';
+    panel.style.bottom = opensAbove ? window.innerHeight-anchor.top+gap+'px' : 'auto';
+    panel.style.maxHeight = Math.max(0,Math.min(320,opensAbove?above:below)) + 'px';
   }
   function syncPopover() {
     const open = isOpen();
-    for (const button of triggers) button.setAttribute('aria-expanded',String(open && button===invoker));
+    trigger.setAttribute('aria-expanded',String(open));
     if (!open) return;
     markSeen();
     render();
@@ -178,9 +213,16 @@ window.PortalNotifications = (() => {
       panel.hidden = true;
       syncPopover();
     }
-    if (restoreFocus) invoker?.focus({preventScroll:true});
+    if (restoreFocus) trigger.focus({preventScroll:true});
   }
-  function triggerButton() {
+  function finishDrag(event) {
+    if (event.pointerId !== drag?.id) return;
+    const moved = drag.moved;
+    drag = null;
+    trigger.removeAttribute('data-dragging');
+    if (moved) savePosition();
+  }
+  function createTrigger() {
     const button = document.createElement('button');
     button.className = 'portal-notice-trigger';
     button.type = 'button';
@@ -188,11 +230,46 @@ window.PortalNotifications = (() => {
     button.setAttribute('aria-controls','portalNotifications');
     button.setAttribute('aria-expanded','false');
     button.setAttribute('aria-label','Thông báo');
-    button.title = 'Thông báo';
+    button.setAttribute('aria-keyshortcuts','Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown');
+    button.setAttribute('aria-description','Giữ Shift và dùng phím mũi tên để di chuyển chuông.');
+    button.title = 'Thông báo · Kéo hoặc dùng Shift + phím mũi tên để di chuyển';
     if (nativePopover) button.setAttribute('popovertarget','portalNotifications');
     button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9m-8 12a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><b hidden aria-hidden="true"></b>';
-    button.onclick = () => {
-      invoker = button;
+    button.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0 || drag) return;
+      suppressClick = false;
+      const rect = button.getBoundingClientRect();
+      drag = {id:event.pointerId,x:event.clientX,y:event.clientY,left:rect.left,top:rect.top,moved:false};
+      button.setPointerCapture(event.pointerId);
+    };
+    button.onpointermove = event => {
+      if (event.pointerId !== drag?.id) return;
+      const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
+      if (!drag.moved) {
+        if (Math.hypot(dx,dy)<6) return;
+        drag.moved = true;
+        suppressClick = true;
+        button.setAttribute('data-dragging','');
+        closePanel();
+      }
+      moveTrigger(drag.left+dx,drag.top+dy);
+    };
+    button.onpointerup = button.onpointercancel = button.onlostpointercapture = finishDrag;
+    button.onkeydown = event => {
+      const direction = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+      if (!event.shiftKey || !direction) return;
+      event.preventDefault();
+      closePanel();
+      const rect = button.getBoundingClientRect();
+      moveTrigger(rect.left+direction[0]*16,rect.top+direction[1]*16);
+      savePosition();
+    };
+    button.onclick = event => {
+      if (suppressClick && (event.detail !== 0 || event.pointerType)) {
+        event.preventDefault();
+        suppressClick = false;
+        return;
+      }
       positionPanel();
       if (nativePopover) return;
       if (isOpen()) closePanel();
@@ -202,10 +279,9 @@ window.PortalNotifications = (() => {
         panel.querySelector('h2').focus({preventScroll:true});
       }
     };
-    triggers.push(button);
     return button;
   }
-  function mount(desktopHeader, mobileMenu, navigate) {
+  function mount(navigate) {
     openTarget = navigate;
     panel = document.createElement('section');
     panel.id = 'portalNotifications';
@@ -218,21 +294,29 @@ window.PortalNotifications = (() => {
     } else {
       panel.hidden = true;
       document.addEventListener('pointerdown',event=>{
-        if (isOpen() && !panel.contains(event.target) && !triggers.some(button=>button.contains(event.target))) closePanel();
+        if (isOpen() && !panel.contains(event.target) && !trigger.contains(event.target)) closePanel();
       });
       document.addEventListener('keydown',event=>{
         if (isOpen() && event.key==='Escape') closePanel(true);
       });
     }
-    panel.innerHTML = '<header><h2 id="portalNoticeTitle" tabindex="-1">Thông báo</h2><button type="button" class="portal-notice-refresh">Tải lại</button></header><p role="status"></p><ul></ul>';
+    panel.innerHTML = '<header><h2 id="portalNoticeTitle" tabindex="-1">Thông báo</h2><button type="button" class="portal-notice-refresh">Tải lại</button></header><p role="status"></p><ul></ul><button type="button" class="portal-notice-reset" hidden>Về góc mặc định</button>';
     list = panel.querySelector('ul');
     message = panel.querySelector('[role=status]');
     refreshButton = panel.querySelector('header button');
     refreshButton.onclick = () => refresh(true);
-    document.body.append(panel);
-    desktopHeader.append(triggerButton());
-    mobileMenu.before(triggerButton());
-    window.addEventListener('resize',()=>{ if (isOpen()) positionPanel(); });
+    resetButton = panel.querySelector('.portal-notice-reset');
+    resetButton.onclick = () => {
+      try { localStorage.removeItem(positionKey()); } catch { /* Storage can be disabled. */ }
+      restorePosition();
+      closePanel(true);
+    };
+    trigger = createTrigger();
+    document.body.append(trigger,panel);
+    window.addEventListener('resize',()=>{
+      if (!drag && trigger.getClientRects().length) restorePosition();
+      if (isOpen()) positionPanel();
+    });
     setInterval(()=>refresh(),pollMs);
     document.addEventListener('visibilitychange',()=>refresh());
     window.addEventListener('focus',()=>refresh());

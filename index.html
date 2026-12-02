@@ -14,8 +14,8 @@
   <script src="enrollment-review.js?v=20261202-shared-style"></script>
   <link rel="stylesheet" href="participant-admin.css?v=20261202-bulk-approval">
   <script defer src="participant-admin.js?v=20261202-bulk-approval"></script>
-  <link rel="stylesheet" href="portal-notifications.css?v=20261202-dropdown">
-  <script src="portal-notifications.js?v=20261202-dropdown"></script>
+  <link rel="stylesheet" href="portal-notifications.css?v=20261202-floating">
+  <script src="portal-notifications.js?v=20261202-floating"></script>
   <style>
     .enrollment-review-list{list-style:none;margin:0;padding:0}
     :is(.enrollment-review-row,.admin-review-row){flex-wrap:wrap;overflow-wrap:anywhere}
@@ -6591,7 +6591,7 @@ body.v4:has([data-portal-loading]:not([hidden], [hidden] *)) #portalContentLoade
  logoToggle.prepend(wordmark);
  side.prepend(head);
  head.append(logoToggle);
- window.PortalNotifications?.mount(head,$('.v4-mobile .v4-menu'),target=>{
+ window.PortalNotifications?.mount(target=>{
    const button=[...sideNav.querySelectorAll('button')].find(item=>
      !item.hidden&&(item.dataset.adminPage===target||item.dataset.v4Tab===target));
    button?.click();
