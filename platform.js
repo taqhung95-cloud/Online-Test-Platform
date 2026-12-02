@@ -63,8 +63,10 @@ window.Portal = (() => {
     return data;
   }
   async function postJson(endpoint, action, payload, timeoutMs) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const nativeTimeout = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function';
+    const controller = nativeTimeout ? null : new AbortController();
+    const signal = controller ? controller.signal : AbortSignal.timeout(timeoutMs);
+    const timer = controller && setTimeout(() => controller.abort(), timeoutMs);
     try {
       // text/plain keeps the cross-origin POST simple. Apps Script parses its JSON body
       // and serves the response from a one-time Google Content Service URL.
@@ -74,7 +76,7 @@ window.Portal = (() => {
         body:JSON.stringify({...payload,action,clientOrigin:location.origin}),
         credentials:'omit',
         redirect:'follow',
-        signal:controller.signal
+        signal
       });
       if (!response.ok) throw unavailable(action);
       const data = await response.json();
@@ -83,7 +85,7 @@ window.Portal = (() => {
     } catch {
       throw unavailable(action);
     } finally {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
     }
   }
   function postIframe(endpoint, action, payload, timeoutMs) {
@@ -97,7 +99,7 @@ window.Portal = (() => {
       }
       const timer=setTimeout(()=>{cleanup();reject(unavailable(action));},timeoutMs);
       function cleanup(){
-        clearTimeout(timer);
+        if (timer) clearTimeout(timer);
         window.removeEventListener('message',receive);
         form.remove();
         frame.remove();
